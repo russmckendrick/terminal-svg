@@ -57,6 +57,11 @@ jobs:
       - name: "🧪 Test"
         run: cargo test
 
+      # The rest of the suite tests code the app shares with this one.
+      - name: "🖥️ Test the Mac app"
+        if: runner.os == 'macOS'
+        run: cargo test --lib --no-default-features --features mcp,app
+
   release-version:
     name: "🏷️ Release Version"
     if: startsWith(github.ref, 'refs/tags/v')
@@ -165,9 +170,20 @@ jobs:
             ${{ matrix.artifact }}
             ${{ matrix.artifact }}.sha256
 
+  mac-app:
+    name: "🖥️ Mac app"
+    needs: [check, release-version]
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mac-app.yml
+    with:
+      signed: true
+    secrets: inherit
+
   release:
     name: "🚀 Release"
-    needs: build
+    needs: [build, mac-app]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
