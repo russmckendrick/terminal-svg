@@ -45,6 +45,13 @@ scripts/render.sh path/to/terminal-svg           # draws what they left
 node scripts/og.mjs                              # the picture for sharing
 ```
 
+The logo, its animated versions and the icons are all drawn by one script, into
+`../docs/assets/` and `public/`. `docs/assets/logo.cast` comes from it too.
+
+```sh
+node scripts/logo.mjs path/to/terminal-svg
+```
+
 ## Rules
 
 1. Say plainly what it does. No sales talk, and nothing it can't do.

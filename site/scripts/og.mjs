@@ -21,6 +21,13 @@ const shot = Buffer.from(
     '<svg shape-rendering="crispEdges" ',
   ),
 ).toString("base64");
+const logo = Buffer.from(
+  // Its light-on-dark colours, whatever this computer is set to
+  readFileSync(join(site, "../docs/assets/logo-lockup.svg"), "utf8").replace(
+    "fill: #1a1917",
+    "fill: #f3eee4",
+  ),
+).toString("base64");
 const page = join(site, "og.tmp.html");
 writeFileSync(
   page,
@@ -29,7 +36,8 @@ writeFileSync(
   body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #12110f; color: #f3eee4; font: 600 124px/1 S; letter-spacing: -0.058em; text-align: center }
   /* The title bar is off the top */
   img { position: absolute; left: 0; bottom: auto; width: 1200px; top: -41px }
-</style><img src="data:image/svg+xml;base64,${shot}">`,
+  img.logo { left: 150px; top: 25px; width: auto; height: 40px }
+</style><img src="data:image/svg+xml;base64,${shot}"><img class="logo" src="data:image/svg+xml;base64,${logo}">`,
 );
 execFileSync(
   process.env.CHROME ??

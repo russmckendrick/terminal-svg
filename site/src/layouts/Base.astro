@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import mark from "../../../docs/assets/logo-mark.svg?url&no-inline";
+import moving from "../../../docs/assets/logo-mark-animated.svg?url&no-inline";
 import { REPO_URL } from "../lib/releases";
 
 interface Props {
@@ -48,7 +49,8 @@ const here = (href: string) =>
         <link rel="canonical" href={url} />
       )
     }
-    <link rel="icon" type="image/svg+xml" href={mark} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content="terminal-svg" />
     <meta property="og:title" content={title} />
@@ -86,7 +88,14 @@ const here = (href: string) =>
     <header class="top">
       <div>
         <a class="home" href="/"
-          ><img src={mark} width="26" height="26" alt="" />terminal-svg</a
+          ><img
+            src={mark}
+            data-still={mark}
+            data-moving={moving}
+            width="28"
+            height="28"
+            alt=""
+          />terminal-svg</a
         >
         <nav aria-label="Site">
           {
@@ -201,6 +210,16 @@ const here = (href: string) =>
       });
       system.addEventListener("change", label);
       label();
+
+      // The logo plays while it is pointed at
+      const home = document.querySelector<HTMLElement>(".home")!;
+      const logo = home.querySelector("img")!;
+      home.addEventListener("pointerenter", () => {
+        if (root.dataset.motion !== "off") logo.src = logo.dataset.moving!;
+      });
+      home.addEventListener("pointerleave", () => {
+        logo.src = logo.dataset.still!;
+      });
 
       // The bar takes its colours from whatever is under it.
       const bar = document.querySelector<HTMLElement>(".top")!;
