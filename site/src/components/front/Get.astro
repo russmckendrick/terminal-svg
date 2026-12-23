@@ -1,0 +1,116 @@
+---
+import Code from "../Code.astro";
+import Film from "../Film.astro";
+import Tabs from "../Tabs.astro";
+import { formatDate, REPO_URL } from "../../lib/releases";
+import { latest, ways, words } from "../../site";
+---
+
+<section class="get night" id="get" data-tone="night">
+  <h2 data-reveal>Install terminal-svg</h2>
+  <p class="lead" data-reveal style="--r:1">
+    The Mac app comes with the command line. Both include the MCP server.
+  </p>
+  <div class="ways" data-reveal style="--r:2">
+    <Tabs
+      name="way"
+      label="Ways to install"
+      items={ways.map((w) => ({ id: w.id, label: w.name }))}
+    />
+    {
+      ways.map((w, i) => (
+        <div
+          role="tabpanel"
+          id={`way-${w.id}`}
+          aria-labelledby={`way-${w.id}-tab`}
+          hidden={i > 0}
+        >
+          <Code title={w.note} lines={w.lines} prompt={w.prompt} />
+        </div>
+      ))
+    }
+    <p class="small">
+      {
+        latest && (
+          <>
+            Version {latest.tag.replace(/^v/, "")}, released{" "}
+            {formatDate(latest.publishedAt)}.{" "}
+          </>
+        )
+      }
+      {words.needs}{" "}
+      <a href="/docs/install/">More about installing</a>
+    </p>
+  </div>
+  <div class="fine" data-reveal>
+    <p>
+      <b>No account.</b> Recordings are saved as files in a folder on your computer.
+    </p>
+    <p>
+      <b>Open source.</b> MIT licensed. See <a href={REPO_URL}>the source</a>, <a
+        href="/releases/">releases</a
+      > and <a href="/docs/">docs</a>.
+    </p>
+  </div>
+  <div class="shore" aria-hidden="true">
+    <Film play blocks name="sea" still="sea-still" alt="" />
+  </div>
+</section>
+<script>
+  // Start with what suits this computer.
+  if (/windows/i.test(navigator.userAgent))
+    addEventListener("load", () =>
+      document.getElementById("way-windows-tab")?.click(),
+    );
+</script>
+<style>
+  .get {
+    position: relative;
+    overflow: hidden;
+    margin-top: var(--gap);
+    padding: clamp(96px, 16vh, 190px) var(--edge) 0;
+    background: var(--stage);
+    color: var(--ink);
+    text-align: center;
+  }
+  h2 {
+    font-size: clamp(44px, 8.4vw, 124px);
+  }
+  .shore {
+    position: relative;
+    overflow: hidden;
+    height: min(52vw, 74vh);
+    margin: 0 calc(-1 * var(--edge));
+    mask-image: linear-gradient(transparent, #000 62%);
+  }
+  .shore :global(.film) {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+  }
+  .ways {
+    max-width: 760px;
+    margin: clamp(28px, 5vh, 52px) auto 0;
+  }
+  [role="tabpanel"] {
+    margin: 26px 0 20px;
+  }
+  .fine {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px clamp(28px, 5vw, 70px);
+    max-width: 860px;
+    margin: clamp(56px, 9vh, 96px) auto 0;
+    font-size: 17px;
+    text-align: left;
+    color: var(--soft);
+  }
+  .fine b {
+    color: var(--ink);
+  }
+  @media (max-width: 700px) {
+    .fine {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

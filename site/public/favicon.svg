@@ -1,17 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="tsvg-icon-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2e3240"/>
-      <stop offset="1" stop-color="#15161d"/>
-    </linearGradient>
+    <linearGradient id="played" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#463f36"/><stop offset="1" stop-color="#211e1a"/></linearGradient>
+    <linearGradient id="next" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#28241f"/><stop offset="1" stop-color="#100f0d"/></linearGradient>
+    <clipPath id="box"><rect width="64" height="64" rx="14.4"/></clipPath>
   </defs>
-  <style>
-    @keyframes tsvg-blink { 0% { opacity: 1 } 50% { opacity: 0 } 100% { opacity: 1 } }
-    .tsvg-cursor { animation: tsvg-blink 1.2s step-end infinite }
-    @media (prefers-reduced-motion: reduce) { .tsvg-cursor { animation: none } }
-  </style>
-  <rect width="64" height="64" rx="14.3" fill="url(#tsvg-icon-bg)"/>
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.7" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5"/>
-  <path d="M17.5 24 28.5 32.5 17.5 41" fill="none" stroke="#50fa7b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect class="tsvg-cursor" x="36.5" y="18.5" width="11" height="28" rx="2" fill="#f8f8f2"/>
+  <g clip-path="url(#box)">
+    <path d="M0 0h64v64H0z" fill="url(#played)"/>
+    <path d="M12 20 24 32 12 44" fill="none" stroke="#fffdf8" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44 0h20v64H44z" fill="url(#next)"/>
+    <path d="M36 0h16v12l-4 4v48h-8V16l-4-4z" fill="#f0583e"/>
+  </g>
 </svg>

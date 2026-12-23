@@ -1,247 +1,202 @@
 ---
 import Base from "../layouts/Base.astro";
-import ReleaseEntry from "../components/ReleaseEntry.astro";
-import { getReleases, REPO_URL } from "../lib/releases";
-
-const releases = await getReleases();
+import { formatDate, formatSize, getReleases, REPO_URL } from "../lib/releases";
+const releases = (await getReleases()).map((r) => ({
+  ...r,
+  // These are linked to, so don't change how they are made
+  id: r.tag.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  version: r.tag.replace(/^v/, ""),
+  title: r.name.replace(
+    new RegExp(`^${r.tag.replaceAll(".", "\\.")}\\s*[—–:-]?\\s*`),
+    "",
+  ),
+}));
 ---
 
 <Base
-  title="Releases — terminal-svg"
-  description="Complete terminal-svg release notes, platform downloads, and version history."
+  title="Releases · terminal-svg"
+  description="What changed in each version of terminal-svg, with every download and its checksum."
 >
-  <div class="release-page shell">
-    <header class="release-heading">
-      <div>
-        <p class="section-label">Version history</p>
-        <h1>Every release,<br />fully drawn.</h1>
-      </div>
-      <p>
-        Release notes, compatibility details, and downloadable binaries—kept
-        alongside the documentation they belong to.
-      </p>
-    </header>
-
-    {
-      releases.length > 0 ? (
-        <div class="release-layout">
-          <aside class="version-index" aria-label="Release versions">
-            <strong>Versions</strong>
-            <nav>
-              {releases.map((release, index) => {
-                const id = release.tag
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "-");
-                return (
-                  <a href={`#${id}`}>
-                    <span>{release.tag}</span>
-                    {index === 0 && <i>Latest</i>}
-                  </a>
-                );
-              })}
-            </nav>
-            <a
-              class="archive-link"
-              href={`${REPO_URL}/releases`}
-              rel="noopener"
-            >
-              GitHub archive ↗
-            </a>
-          </aside>
-          <div class="release-list">
-            {releases.map((release, index) => (
-              <ReleaseEntry release={release} latest={index === 0} />
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div class="release-empty">
-          <svg viewBox="0 0 160 120" aria-hidden="true">
-            <>
-              <path d="M10 84C46 84 43 28 80 28s32 64 70 64" />
-              <circle cx="10" cy="84" r="6" />
-              <circle cx="80" cy="28" r="6" />
-              <circle cx="150" cy="92" r="6" />
-            </>
-          </svg>
-          <h2>Release data is temporarily unavailable.</h2>
-          <p>The site can still be built during a GitHub API interruption.</p>
-          <a
-            class="button button--primary"
-            href={`${REPO_URL}/releases`}
-            rel="noopener"
-          >
-            View Releases on GitHub
-          </a>
-        </div>
-      )
-    }
+  <div class="releases">
+    <nav class="versions" aria-label="Versions">
+      {releases.map((r) => <a href={`#${r.id}`}>{r.version}</a>)}
+    </nav>
+    <main id="main">
+      <h1>Releases</h1>
+      {
+        releases.length === 0 && (
+          <p class="lead">
+            The release notes couldn’t be fetched when this page was made.{" "}
+            <a href={`${REPO_URL}/releases`}>Read them on GitHub</a>.
+          </p>
+        )
+      }
+      {
+        releases.map((r, i) => (
+          <article id={r.id}>
+            <p class="when">
+              <b>{r.version}</b>{" "}
+              <time datetime={r.publishedAt}>{formatDate(r.publishedAt)}</time>
+              {i === 0 && <span>Latest</span>}
+            </p>
+            <h2>{r.title || r.version}</h2>
+            <div class="prose" set:html={r.bodyHtml} />
+            {r.assets.length > 0 && (
+              <details>
+                <summary>Downloads</summary>
+                <ul>
+                  {r.assets.map((a) => (
+                    <li>
+                      <a href={a.url}>{a.name}</a>
+                      <span>{formatSize(a.size)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <p class="on">
+              <a href={r.htmlUrl}>{r.version} on GitHub</a>
+            </p>
+          </article>
+        ))
+      }
+    </main>
   </div>
 </Base>
-
+<script>
+  const links = [
+    ...document.querySelectorAll<HTMLAnchorElement>(".versions a"),
+  ];
+  const parts = links.map((a) => document.getElementById(a.hash.slice(1))!);
+  const mark = () => {
+    const i = Math.max(
+      0,
+      parts.findLastIndex((p) => p.getBoundingClientRect().top < 200),
+    );
+    links.forEach((a, k) =>
+      k === i
+        ? a.setAttribute("aria-current", "true")
+        : a.removeAttribute("aria-current"),
+    );
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+</script>
 <style>
-  .release-page {
-    padding-bottom: 130px;
-  }
-
-  .release-heading {
+  .releases {
+    width: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.6fr);
-    align-items: end;
-    gap: clamp(50px, 8vw, 120px);
-    padding: clamp(72px, 9vw, 126px) 0 82px;
-    border-bottom: 1px solid var(--line-strong);
-  }
-
-  .release-heading h1 {
-    margin-top: 20px;
-    font-size: clamp(58px, 7.6vw, 104px);
-    font-weight: 710;
-    letter-spacing: -0.07em;
-    line-height: 0.9;
-  }
-
-  .release-heading > p {
-    color: var(--ink-soft);
-    font-size: 18px;
-    line-height: 1.6;
-  }
-
-  .release-layout {
-    display: grid;
-    grid-template-columns: 180px minmax(0, 850px);
+    grid-template-columns: 130px minmax(0, 760px);
     justify-content: center;
-    gap: clamp(60px, 9vw, 130px);
-    padding-top: 70px;
+    gap: 0 clamp(36px, 7vw, 110px);
+    padding: clamp(48px, 9vh, 104px) var(--edge) 0;
   }
-
-  .version-index {
+  h1 {
+    margin-bottom: clamp(40px, 7vh, 76px);
+    font-size: clamp(46px, 7vw, 92px);
+  }
+  .versions {
     position: sticky;
-    top: calc(var(--nav-h) + 26px);
+    top: calc(var(--bar) + 40px);
     align-self: start;
+    display: grid;
   }
-
-  .version-index > strong {
-    color: var(--ink-faint);
-    font-size: 11px;
+  .versions a {
+    padding: 7px 14px;
+    border-left: 3px solid transparent;
+    text-decoration: none;
+    font-size: 16.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--soft);
   }
-
-  .version-index nav {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 10px;
+  .versions a:hover {
+    color: var(--ink);
   }
-
-  .version-index nav a {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 8px 9px;
-    color: var(--ink-soft);
+  .versions [aria-current] {
+    border-color: var(--red);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  article {
+    padding-bottom: 72px;
+  }
+  article + article {
+    padding-top: 64px;
+    border-top: 1px solid var(--line);
+  }
+  .when {
+    font-size: 16.5px;
+    color: var(--soft);
+  }
+  .when b {
+    margin-right: 8px;
+    color: var(--ink);
+  }
+  .when span {
+    margin-left: 12px;
+    padding: 3px 9px;
     border-radius: 7px;
-    font-size: 13px;
-    font-weight: 650;
-    text-decoration: none;
+    background: var(--field);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 550;
   }
-
-  .version-index nav a:hover {
-    color: var(--blue-deep);
-    background: var(--blue-wash);
+  h2 {
+    margin: 10px 0 26px;
+    font-size: clamp(32px, 4.4vw, 54px);
+    line-height: 1.03;
   }
-
-  .version-index i {
-    color: var(--blue-deep);
-    font-size: 9px;
-    font-style: normal;
+  .prose :global(h3) {
+    font-size: 24px;
+    letter-spacing: -0.03em;
+    margin-top: 44px;
   }
-
-  .archive-link {
-    display: inline-block;
-    margin-top: 24px;
-    color: var(--ink-soft);
-    font-size: 11px;
-    font-weight: 680;
-    text-decoration: none;
+  .prose :global(h4) {
+    font-weight: 600;
+    margin: 28px 0 8px;
   }
-
-  .release-empty {
-    max-width: 650px;
-    margin: 90px auto 0;
-    padding: 50px;
-    text-align: center;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+  details {
+    margin-top: 34px;
+    border-radius: 13px;
+    background: var(--side);
   }
-
-  .release-empty svg {
-    width: 160px;
+  summary {
+    padding: 14px 20px;
+    border-radius: 13px;
+    font-weight: 600;
+    cursor: pointer;
   }
-
-  .release-empty path {
-    fill: none;
-    stroke: var(--blue);
-    stroke-width: 1.5;
-    stroke-dasharray: 5 6;
+  details ul {
+    padding: 0 20px 16px;
+    font-size: 16px;
   }
-
-  .release-empty circle {
-    fill: var(--lime);
-    stroke: var(--ink);
-    stroke-width: 2;
+  details li {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
   }
-
-  .release-empty h2 {
+  details a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  details span {
+    flex: none;
+    color: var(--soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .on {
     margin-top: 18px;
-    font-size: 30px;
-    letter-spacing: -0.04em;
+    font-size: 16px;
+    color: var(--soft);
   }
-
-  .release-empty p {
-    margin: 10px 0 24px;
-    color: var(--ink-soft);
-  }
-
-  @media (max-width: 820px) {
-    .release-heading {
-      grid-template-columns: 1fr;
-      gap: 24px;
-    }
-
-    .release-layout {
+  @media (max-width: 760px) {
+    .releases {
       display: block;
-      padding-top: 52px;
     }
-
-    .version-index {
-      position: static;
-      margin-bottom: 54px;
-    }
-
-    .version-index nav {
-      flex-flow: row wrap;
-    }
-
-    .version-index nav a {
-      background: var(--surface);
-      border: 1px solid var(--line);
-    }
-  }
-
-  @media (max-width: 560px) {
-    .release-page {
-      padding-bottom: 90px;
-    }
-
-    .release-heading {
-      padding-top: 56px;
-      padding-bottom: 54px;
-    }
-
-    .release-heading h1 {
-      font-size: clamp(54px, 16vw, 74px);
+    .versions {
+      display: none;
     }
   }
 </style>

@@ -1,0 +1,231 @@
+---
+// A terminal, as big as the screen, running a program that draws the headline.
+// Scrolling steps back from it, until it is a window with a title bar.
+import Film from "../Film.astro";
+import { output } from "../../lib/output";
+import wide from "../../../recordings/sunrise.cast?raw";
+import tall from "../../../recordings/sunrise-tall.cast?raw";
+
+// The program ends on 32 frames that come back to where they began
+const FRAMES = 32;
+const shots = [
+  { name: "sunrise", cast: wide },
+  { name: "sunrise-tall", cast: tall },
+].map(({ name, cast }) => {
+  const [head, ...events] = cast.trim().split("\n");
+  const { width: cols, height: rows } = JSON.parse(head);
+  const last = JSON.parse(events[events.length - 1])[0];
+  // Begin as the command is typed, which is after the screen is cleared for it
+  const seen = events.map((e) => JSON.parse(e) as [number, string, string]);
+  const clear = seen.findIndex((e) => e[2].includes("\x1b[2J"));
+  const first = seen.find((e, i) => i > clear && e[2].includes("p"))![0];
+  const { width, height, kb } = output(name);
+  const screen = rows * 17;
+  return {
+    name,
+    cols,
+    rows,
+    kb,
+    loop: `${(first - 0.3).toFixed(2)} ${(last - FRAMES * 0.1).toFixed(2)} ${last.toFixed(2)}`,
+    // The shape of the terminal alone, and its title bar's share of the width
+    shape: width / screen,
+    bar: (height - screen) / width,
+  };
+});
+---
+
+<section class="hero night" data-hero data-tone="open">
+  <div class="pin">
+    <h1 class="sr">Record your terminal</h1>
+    {
+      shots.map((s) => (
+        <div
+          class:list={["shot", s.name]}
+          style={`--shape:${s.shape.toFixed(4)};--bar-part:${s.bar.toFixed(5)}`}
+        >
+          <Film
+            play
+            blocks
+            opening
+            loop={s.loop}
+            name={s.name}
+            still={`${s.name}-still`}
+            alt="A terminal program types “Record your terminal” in large blocks, then raises a red sun behind the words, over moving water."
+          />
+        </div>
+      ))
+    }
+    <div class="words">
+      <p class="lead">
+        terminal-svg records a terminal session and saves it as an animated SVG.
+        Put it in a README, your docs or any web page.
+      </p>
+      <p class="start">
+        <a class="button" href="#get">Install</a>
+        <a class="go" href="#file">See how it works</a>
+      </p>
+    </div>
+    {
+      shots.map((s) => (
+        <p class:list={["caption", s.name]}>
+          {`That was a Python program in a ${s.cols} by ${s.rows} terminal. The page is playing its recording: one SVG, ${s.kb} KB compressed.`}
+        </p>
+      ))
+    }
+  </div>
+</section>
+<script>
+  import { ease, moving, scrolled, span } from "../../scripts/page";
+  const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+  const pin = hero.querySelector<HTMLElement>(".pin")!;
+  const shots = [...hero.querySelectorAll<HTMLElement>(".shot")];
+  const set = (name: string, v: string) => pin.style.setProperty(name, v);
+  scrolled(hero, (p) => {
+    if (!moving()) return;
+    set("--pull", ease(span(p, 0.02, 0.72)).toFixed(4));
+    set("--gone", span(p, 0, 0.14).toFixed(3));
+    set("--said", span(p, 0.66, 0.8).toFixed(3));
+    const tone = p > 0.05 ? "night" : "open";
+    if (tone !== hero.dataset.tone) {
+      hero.dataset.tone = tone;
+      dispatchEvent(new Event("resize"));
+    }
+  });
+  // How small the window ends up, to fit with its caption under it
+  const fit = () => {
+    const shot = shots.find((s) => s.offsetWidth);
+    if (!shot) return;
+    const [w, h] = [pin.clientWidth, pin.clientHeight];
+    set(
+      "--end",
+      String(
+        Math.min((w * 0.86) / shot.offsetWidth, (h - 280) / shot.offsetHeight),
+      ),
+    );
+  };
+  const sizes = new ResizeObserver(fit);
+  for (const el of [pin, ...shots]) sizes.observe(el);
+</script>
+<style>
+  .hero {
+    height: 260vh;
+    margin-top: calc(-1 * var(--bar));
+    background: #0d0c16;
+    color: var(--ink);
+    text-align: center;
+  }
+  .pin {
+    --pull: 0;
+    --gone: 0;
+    --said: 0;
+    --end: 0.6;
+    --tall: max(100svh, 480px);
+    position: sticky;
+    top: 0;
+    height: var(--tall);
+    overflow: hidden;
+  }
+  /* Light from the sun, seen round the window once it has stepped back */
+  .pin::before {
+    content: "";
+    position: absolute;
+    inset: -10%;
+    opacity: var(--pull);
+    background: radial-gradient(
+      closest-side,
+      rgb(240 88 62 / 0.4),
+      rgb(110 42 100 / 0.3) 55%,
+      transparent
+    );
+  }
+  .shot {
+    /* It covers the screen, but never so closely that the headline is cut off */
+    --w: min(max(100vw, var(--tall) * var(--shape)), 100vw * var(--most));
+    --most: 1.26;
+    /* From its title bar just off the top, to the middle of the room there is */
+    --from: calc(var(--w) * var(--bar-part) * -1);
+    --h: calc(var(--w) / var(--shape) + var(--w) * var(--bar-part));
+    --to: calc((var(--tall) + var(--bar) - 130px - var(--h) * var(--end)) / 2);
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--w);
+    transform-origin: 50% 0;
+    transform: translate(
+        -50%,
+        calc(var(--from) + (var(--to) - var(--from)) * var(--pull))
+      )
+      scale(calc(1 + (var(--end) - 1) * var(--pull)));
+    will-change: transform;
+  }
+  .shot :global(.film) {
+    border-radius: 10px;
+  }
+  .sunrise-tall {
+    --most: 1.1;
+  }
+  /* One line along the bottom, so the water stays in view above it */
+  .words {
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px clamp(32px, 6vw, 96px);
+    padding: 76px max(var(--edge), (100vw - 1240px) / 2)
+      clamp(24px, 4.4svh, 48px);
+    background: linear-gradient(transparent, rgb(13 12 22 / 0.9) 62%);
+    text-align: left;
+    opacity: calc(1 - var(--gone));
+    transform: translateY(calc(var(--gone) * 50px));
+  }
+  .lead {
+    margin: 0;
+    color: #f3eee4;
+  }
+  .start {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 28px;
+  }
+  .caption {
+    position: absolute;
+    inset: auto var(--edge) clamp(36px, 6svh, 60px);
+    max-width: 40em;
+    margin: 0 auto;
+    text-wrap: balance;
+    opacity: var(--said);
+  }
+  @media (max-width: 900px) {
+    .words {
+      flex-direction: column;
+      padding-top: 100px;
+      text-align: center;
+    }
+    .start {
+      justify-content: center;
+    }
+  }
+  @media (min-aspect-ratio: 1/1) {
+    .sunrise-tall {
+      display: none;
+    }
+  }
+  @media not (min-aspect-ratio: 1/1) {
+    .sunrise {
+      display: none;
+    }
+  }
+  :global(html[data-motion="off"]) .hero {
+    height: auto;
+  }
+  :global(html[data-motion="off"]) .pin {
+    position: relative;
+  }
+  :global(html[data-motion="off"]) .caption {
+    display: none;
+  }
+</style>
