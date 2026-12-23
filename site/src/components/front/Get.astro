@@ -1,18 +1,15 @@
 ---
 import Code from "../Code.astro";
+import Film from "../Film.astro";
 import Tabs from "../Tabs.astro";
 import { formatDate, REPO_URL } from "../../lib/releases";
-import { latest, out, ways, words } from "../../site";
+import { latest, ways, words } from "../../site";
 ---
 
-<section class="part" id="get">
-  <h2 data-reveal>Get terminal-svg.</h2>
+<section class="get night" id="get" data-tone="night">
+  <h2 data-reveal>Install terminal-svg</h2>
   <p class="lead" data-reveal style="--r:1">
-    {
-      out
-        ? "One install gives you the app, the command and the MCP server."
-        : "The command line is ready to install. The Mac app and MCP server follow in version 1.0."
-    }
+    The Mac app comes with the command line. Both include the MCP server.
   </p>
   <div class="ways" data-reveal style="--r:2">
     <Tabs
@@ -40,20 +37,23 @@ import { latest, out, ways, words } from "../../site";
             {formatDate(latest.publishedAt)}.{" "}
           </>
         )
-      }{out && <>{words.needs} </>}
+      }
+      {words.needs}{" "}
       <a href="/docs/install/">More about installing</a>
     </p>
   </div>
   <div class="fine" data-reveal>
     <p>
-      <b>It stays with you.</b> There’s no account. Recordings are ordinary files
-      in a folder on your computer.
+      <b>No account.</b> Recordings are saved as files in a folder on your computer.
     </p>
     <p>
-      <b>It’s open source.</b> Read <a href={REPO_URL}>the code</a>, look at <a
-        href="/releases/">every release</a
-      >, or start with <a href="/docs/">the docs</a>.
+      <b>Open source.</b> MIT licensed. See <a href={REPO_URL}>the source</a>, <a
+        href="/releases/">releases</a
+      > and <a href="/docs/">docs</a>.
     </p>
+  </div>
+  <div class="shore" aria-hidden="true">
+    <Film play blocks name="sea" still="sea-still" alt="" />
   </div>
 </section>
 <script>
@@ -69,6 +69,30 @@ import { latest, out, ways, words } from "../../site";
   );
 </script>
 <style>
+  .get {
+    position: relative;
+    overflow: hidden;
+    margin-top: var(--gap);
+    padding: clamp(96px, 16vh, 190px) var(--edge) 0;
+    background: var(--stage);
+    color: var(--ink);
+    text-align: center;
+  }
+  h2 {
+    font-size: clamp(44px, 8.4vw, 124px);
+  }
+  .shore {
+    position: relative;
+    overflow: hidden;
+    height: min(52vw, 74vh);
+    margin: 0 calc(-1 * var(--edge));
+    mask-image: linear-gradient(transparent, #000 62%);
+  }
+  .shore :global(.film) {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+  }
   .ways {
     max-width: 760px;
     margin: clamp(28px, 5vh, 52px) auto 0;

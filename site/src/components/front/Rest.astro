@@ -2,27 +2,42 @@
 import Code from "../Code.astro";
 import Output from "../Output.astro";
 import Shot from "../Shot.astro";
-import Soon from "../Soon.astro";
+
+const kept = ["tides", "wall-vim", "fetch", "wall-demo"];
+const kinds = [
+  ["Animated SVG", "Plays in a README or web page"],
+  ["Light and dark SVG", "Follows the reader’s setting"],
+  ["Still SVG", "A single frame"],
+  ["PNG", "For sites that don’t accept SVG"],
+];
 ---
 
 <section class="part">
-  <h2 data-reveal>And the rest.</h2>
+  <div class="head"><h2 data-reveal>Other features</h2></div>
   <div class="tiles">
-    <div class="tile" data-reveal>
-      <h3>One file, light and dark</h3>
-      <p>It follows the reader’s setting. This one is following yours.</p>
-      <div class="fit">
-        <Output
-          name="both"
-          alt="A finished deploy, in light or dark colours to match your system."
-        />
+    <div class="tile wide" data-reveal>
+      <h3>Light and dark in one file</h3>
+      <p>
+        The picture follows the reader’s system setting. This is the same file
+        twice, once in each.
+      </p>
+      <div class="both">
+        {
+          ["light", "dark"].map((mode) => (
+            <div style={`color-scheme:${mode}`}>
+              <Output
+                name="both"
+                still="both-still"
+                alt={`A day's tides drawn in a terminal, in ${mode} colours.`}
+              />
+            </div>
+          ))
+        }
       </div>
     </div>
     <div class="tile" data-reveal style="--r:1">
-      <h3>The recording stays inside</h3>
-      <p>
-        Open a picture next year, change it, or take the recording back out.
-      </p>
+      <h3>The recording is kept in the SVG</h3>
+      <p>Extract it to edit it or draw it again.</p>
       <div class="fit">
         <Code
           title="Get the recording back"
@@ -30,24 +45,38 @@ import Soon from "../Soon.astro";
         />
       </div>
       <p class="last">
-        Recordings are asciicast files, so anything made with asciinema works
-        too.
+        Recordings are asciicast files, the format asciinema uses.
       </p>
     </div>
     <div class="tile" data-reveal>
-      <Soon />
-      <h3>Everything in one place</h3>
-      <p>What you recorded, and what your assistant did.</p>
+      <h3>Library</h3>
+      <p>Lists your recordings, and those an assistant made.</p>
       <div class="crop">
-        <Shot name="library" sizes="(min-width: 900px) 840px, 130vw" />
+        <Shot name="library" sizes="(min-width: 900px) 840px, 130vw"
+          ><div class="kept" slot="until">
+            {kept.map((k) => <Output name={k} still={`${k}-still`} alt="" />)}
+          </div></Shot
+        >
       </div>
     </div>
     <div class="tile" data-reveal style="--r:1">
-      <Soon />
-      <h3>Save it for where it’s going</h3>
-      <p>An SVG that plays, one for light and dark, a still, or a PNG.</p>
+      <h3>Export</h3>
+      <p>Save a recording in any of these formats.</p>
       <div class="crop">
-        <Shot name="export" sizes="(min-width: 900px) 840px, 130vw" />
+        <Shot name="export" sizes="(min-width: 900px) 840px, 130vw"
+          ><ul class="kinds" slot="until">
+            {
+              kinds.map(([k, says]) => (
+                <li>
+                  <>
+                    <b>{k}</b>
+                    <span>{says}</span>
+                  </>
+                </li>
+              ))
+            }
+          </ul></Shot
+        >
       </div>
     </div>
   </div>
@@ -55,9 +84,9 @@ import Soon from "../Soon.astro";
 <style>
   .tiles {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 18px;
-    max-width: 1180px;
+    max-width: 1240px;
     margin: clamp(36px, 6vh, 64px) auto 0;
   }
   .tile {
@@ -73,41 +102,98 @@ import Soon from "../Soon.astro";
     margin: 10px auto 0;
     color: var(--soft);
   }
-  .crop {
-    padding-top: 0;
+  .tile {
+    grid-column: span 3;
+  }
+  .wide {
+    grid-column: span 4;
+  }
+  .wide + .tile {
+    grid-column: span 2;
+  }
+  /* The dark one in front, lower and to the right */
+  .both {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    margin: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.6vw, 48px);
+  }
+  .both > * {
+    grid-area: 1 / 1 / 2 / 9;
+    border-radius: 11px;
+    box-shadow: 0 30px 60px -26px var(--shade);
+  }
+  .both > :last-child {
+    grid-column: 5 / 13;
+    margin-top: 13%;
   }
   .fit {
     margin: auto 0;
     padding: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.6vw, 48px);
   }
-  .tile > .last {
+  .fit :global(.out) {
+    border-radius: 9px;
+    box-shadow: 0 24px 50px -26px var(--shade);
+  }
+  .tile > .last:not(.soon) {
     margin: 0 auto;
     padding-bottom: clamp(30px, 3.6vw, 48px);
     font-size: 16px;
   }
-  .tile:has(.crop) > p:not(.soon) {
-    padding-bottom: clamp(26px, 3vw, 40px);
-  }
   .crop {
-    height: clamp(250px, 29vw, 380px);
-    margin-top: auto;
+    height: clamp(250px, 29vw, 360px);
+    margin-top: clamp(26px, 3vw, 40px);
+  }
+  /* Until there is a picture to crop */
+  .crop:is(:has(.kept), :has(.kinds)) {
+    height: auto;
+    padding-bottom: clamp(22px, 3vw, 36px);
   }
   .crop :global(.shot) {
     width: 142%;
     max-width: none;
   }
-  .crop :global(.empty) {
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto !important;
-    border-radius: 13px 13px 0 0;
+  .kept {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+    margin: 0 -10px;
+  }
+  .kept :global(img) {
+    border-radius: 7px;
+    aspect-ratio: 1.75;
+    object-fit: cover;
+    object-position: 0 0;
+    box-shadow: 0 14px 26px -14px var(--shade);
+  }
+  .kinds {
+    display: grid;
+    gap: 0;
+    text-align: left;
+  }
+  .kinds li {
+    padding: 15px 4px;
+    border-top: 1px solid var(--line);
+  }
+  .kinds b {
+    display: block;
+    font-size: 19px;
+  }
+  .kinds span {
+    font-size: 16px;
+    color: var(--soft);
   }
   @media (max-width: 860px) {
     .tiles {
       grid-template-columns: minmax(0, 1fr);
     }
+    .tile,
+    .wide,
+    .wide + .tile {
+      grid-column: auto;
+    }
     .crop {
-      height: 60vw;
+      height: 330px;
     }
   }
 </style>

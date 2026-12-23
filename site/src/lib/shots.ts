@@ -5,18 +5,13 @@ const window = { width: 2360, height: 1560 };
 export const shots = {
   editor: {
     ...window,
-    shows: "The editor",
-    alt: "The Terminal SVG editor. A recording fills the window, with style choices beside it and a timeline underneath.",
+    shows: "The editor, with a stretch of the timeline selected",
+    alt: "The Terminal SVG editor. A recording fills the window, with clean-up choices beside it and part of the timeline underneath selected, ready to cut.",
   },
   recording: {
     ...window,
     shows: "Recording a terminal",
     alt: "A terminal being recorded in Terminal SVG, with Add mark, Pause and Stop above it.",
-  },
-  cut: {
-    ...window,
-    shows: "Cutting a stretch of the timeline",
-    alt: "The Terminal SVG editor with part of the timeline selected, ready to cut out.",
   },
   assistant: {
     ...window,

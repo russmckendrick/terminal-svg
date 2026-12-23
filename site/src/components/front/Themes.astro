@@ -1,55 +1,232 @@
 ---
+// The whole section wears the theme. The same recording plays on through every
+// change, at the same moment.
 import Output from "../Output.astro";
 import Tabs from "../Tabs.astro";
-import { THEME_META } from "../../lib/gallery";
-const items = THEME_META.map((t) => ({ id: t.key, label: t.label }));
+import { output } from "../../lib/output";
+import { themes } from "../../lib/themes";
+const first = themes[0];
+const film = output(first.key, "themes");
 ---
 
-<section class="part stage">
-  <h2 data-reveal>Make it match.</h2>
+<section
+  class="wear"
+  data-wear
+  data-tone="theme"
+  data-length={film.length}
+  style={`--back:${first.back};--fore:${first.ink}`}
+>
+  <div class="glow" aria-hidden="true">
+    {first.accents.map((c, i) => <i style={`--c:${c};--i:${i}`} />)}
+  </div>
+  <h2 data-reveal>Choose a theme</h2>
   <p class="lead" data-reveal style="--r:1">
-    Nine themes are built in, with a Mac, Windows or Ubuntu window around them.
-    Yours can be a tenth: the pictures on this page use one made for it.
+    There are nine built-in themes, and Mac, Windows and Ubuntu window styles.
+    You can also write your own theme.
   </p>
-  <div class="wear" data-reveal style="--r:2">
-    <div class="screens">
-      {
-        items.map((t, i) => (
-          <div
-            role="tabpanel"
-            id={`theme-${t.id}`}
-            aria-labelledby={`theme-${t.id}-tab`}
-            hidden={i > 0}
-          >
-            <Output
-              name={`theme-${t.id}`}
-              alt={`The same finished deploy, in the ${t.label} theme.`}
-            />
-          </div>
-        ))
-      }
+  <div class="stagebox" data-reveal style="--r:2">
+    <div class="screens" data-screens>
+      <Output
+        name="tides-still"
+        alt="A day's tides drawn in a terminal, in the theme chosen below."
+      />
     </div>
-    <Tabs name="theme" label="Themes" items={items} />
+    <Tabs
+      name="theme"
+      label="Themes"
+      items={themes.map((t) => ({ id: t.key, label: t.label }))}
+    />
   </div>
   <p class="after" data-reveal>
-    <a class="go" href="/gallery/">Compare them all</a>
-    <a class="go" href="/docs/themes/">Write your own</a>
+    <a class="go" href="/gallery/">Compare the themes</a>
+    <a class="go" href="/docs/themes/">Write a theme</a>
   </p>
+  <script
+    is:inline
+    type="application/json"
+    data-themes
+    set:html={JSON.stringify(
+      themes.map((t) => {
+        const f = output(t.key, "themes");
+        return {
+          key: t.key,
+          back: t.back,
+          ink: t.ink,
+          accents: t.accents,
+          url: f.url,
+          shape: f.width / f.height,
+        };
+      }),
+    )}
+  />
 </section>
+<script>
+  import { clock, open, type Film } from "../../scripts/film";
+  import { moving } from "../../scripts/page";
+  const root = document.querySelector<HTMLElement>("[data-wear]")!;
+  const box = root.querySelector<HTMLElement>("[data-screens]")!;
+  const list = root.querySelector<HTMLElement>("[data-tabs]")!;
+  const themes: {
+    key: string;
+    back: string;
+    ink: string;
+    accents: string[];
+    url: string;
+    shape: number;
+  }[] = JSON.parse(root.querySelector("[data-themes]")!.textContent!);
+  const length = Number(root.dataset.length);
+  const films = new Map<string, Promise<Film | null>>();
+  const load = (i: number) => {
+    const theme = themes[(i + themes.length) % themes.length];
+    if (!films.has(theme.key))
+      films.set(theme.key, open(theme.url, length, box));
+    return films.get(theme.key)!;
+  };
+  let on: Film | null = null;
+  let [t, at, order, since, chosen] = [2, 0, 1, 0, false];
+
+  const wear = async (i: number) => {
+    at = i;
+    const { back, ink, accents, shape } = themes[i];
+    root.style.setProperty("--back", back);
+    root.style.setProperty("--fore", ink);
+    root
+      .querySelectorAll<HTMLElement>(".glow i")
+      .forEach((el, k) => el.style.setProperty("--c", accents[k]));
+    const film = await load(i);
+    if (!film || at !== i) return;
+    box.classList.add("open");
+    film.element.style.zIndex = String(++order);
+    film.element.style.aspectRatio = String(shape);
+    film.seek(t % length);
+    if (moving() && on && on !== film)
+      film.element.animate(
+        [
+          { clipPath: "circle(0 at 50% 100%)" },
+          { clipPath: "circle(150% at 50% 100%)" },
+        ],
+        { duration: 900, easing: "cubic-bezier(0.3, 0.7, 0.2, 1)" },
+      );
+    on = film;
+    load(i + 1);
+  };
+  const go = (i: number) =>
+    list.querySelectorAll<HTMLElement>("[role=tab]")[i].click();
+  let own = false;
+  list.addEventListener("pick", (e) => {
+    since = 0;
+    if (!own) chosen = true;
+    wear(
+      themes.findIndex(
+        (x) => x.key === (e as CustomEvent<HTMLElement>).detail.dataset.value,
+      ),
+    );
+  });
+  new IntersectionObserver(
+    ([e], all) => {
+      if (!e.isIntersecting) return;
+      all.disconnect();
+      wear(0);
+    },
+    { rootMargin: "700px" },
+  ).observe(root);
+  // Goes through them by itself until somebody chooses one.
+  clock(root.querySelector(".screens")!, (passed) => {
+    if (!moving()) return on?.seek(length - 0.1);
+    t += passed;
+    on?.seek(t % length);
+    since += passed;
+    if (
+      on &&
+      !chosen &&
+      since > 2.6 &&
+      !list.contains(document.activeElement)
+    ) {
+      own = true;
+      go((at + 1) % themes.length);
+      own = false;
+    }
+  });
+</script>
 <style>
+  @property --back {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #282a36;
+  }
+  @property --c {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: #ffffff;
+  }
   .wear {
+    --ink: var(--fore);
+    --soft: color-mix(in srgb, var(--fore) 82%, var(--back));
+    position: relative;
+    overflow: hidden;
+    margin-top: var(--gap);
+    padding: clamp(96px, 16vh, 190px) var(--edge);
+    background: var(--back);
+    color: var(--fore);
+    text-align: center;
+    transition:
+      --back 0.9s,
+      color 0.5s;
+  }
+  .wear > :not(.glow) {
+    position: relative;
+  }
+  .glow {
+    position: absolute;
+    inset: 0;
+    opacity: 0.5;
+    filter: blur(90px);
+  }
+  .glow i {
+    position: absolute;
+    left: calc(var(--i) * 18% - 6%);
+    bottom: calc(-26% + mod(var(--i), 2) * 12%);
+    width: 34%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--c), transparent);
+    opacity: 0.62;
+    transition: --c 0.9s;
+  }
+  .stagebox {
     max-width: 1180px;
-    margin: clamp(40px, 7vh, 72px) auto 0;
+    margin: clamp(40px, 7vh, 76px) auto 0;
   }
   .screens {
-    display: grid;
-    align-items: end;
-    max-width: 820px;
-    margin: 0 auto 30px;
+    position: relative;
+    max-width: min(1120px, 124svh);
+    aspect-ratio: 574 / 330;
+    margin: 0 auto 34px;
   }
-  .screens > div {
-    grid-area: 1 / 1;
-    filter: drop-shadow(0 26px 30px var(--shade));
+  .screens :global(img) {
+    position: absolute;
+    bottom: 0;
+  }
+  .screens.open :global(img) {
+    visibility: hidden;
+  }
+  .screens :global(object) {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    color-scheme: light;
+    pointer-events: none;
+    filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.42));
+  }
+  .wear :global(.tabs) {
+    box-shadow: inset 0 -1px color-mix(in srgb, var(--fore) 26%, transparent);
+  }
+  .wear :global(.tabs::after) {
+    background: var(--fore);
+  }
+  .wear :global(:focus-visible) {
+    outline-color: var(--fore);
   }
   .after {
     display: flex;

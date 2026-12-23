@@ -6,50 +6,52 @@ import Output from "../Output.astro";
 import Tabs from "../Tabs.astro";
 const uses = [
   {
+    id: "rec",
+    label: "Record a command",
+    says: "On macOS and Linux",
+    line: "terminal-svg rec -o fetch.svg -- python3 fetch.py",
+    name: "rec",
+    still: "rec-still",
+    alt: "Eight downloads at once, each with a coloured bar filling at its own speed.",
+  },
+  {
     id: "run",
-    label: "Run something",
-    says: "It runs in a real terminal, so programs keep their colours.",
+    label: "Save its output",
+    says: "Runs the command in a terminal, so it keeps its colours",
     line: "terminal-svg -o log.svg -- git log --oneline --graph --color",
     name: "run",
     alt: "A git log graph in a dark terminal window titled with the command.",
   },
   {
     id: "pipe",
-    label: "Pipe into it",
-    says: "Anything that prints colour will do.",
+    label: "Read from a pipe",
+    says: "Reads any coloured terminal output",
     line: "git diff --color v0.1.0~1 | terminal-svg -o diff.svg",
     name: "pipe",
     alt: "A coloured git diff in a dark terminal window.",
   },
   {
-    id: "rec",
-    label: "Record a session",
-    says: "Work in your own shell, and leave it to finish. On macOS and Linux.",
-    line: "terminal-svg rec -o log.svg",
-    name: "log",
-    still: "log-still",
-    alt: "A recorded shell session, playing.",
-  },
-  {
     id: "again",
-    label: "Change one you made",
-    says: "The recording is inside the picture, so you can draw it again.",
+    label: "Change a finished SVG",
+    says: "Uses the recording stored in the SVG",
     line: "terminal-svg demo.svg -t powershell --chrome windows -o windows.svg",
     name: "restyle",
-    still: "theme-powershell",
-    alt: "The deploy recording again, now in a Windows PowerShell window.",
+    still: "restyle-still",
+    alt: "A deploy script running, now in a Windows PowerShell window.",
   },
 ];
 ---
 
 <section class="part" id="terminal">
-  <h2 data-reveal>Or type it.</h2>
-  <p class="lead" data-reveal style="--r:1">
-    It’s a command too, on macOS, Linux and Windows. Put it in a script, or in
-    the job that builds your docs.
-  </p>
+  <div class="head">
+    <h2 data-reveal>Use the command line</h2>
+    <p class="lead" data-reveal style="--r:1">
+      Record, edit and draw from a shell, a script or a CI job.{" "}
+      <a class="go" href="/docs/usage/">Command line reference</a>
+    </p>
+  </div>
   <div class="uses" data-reveal style="--r:2">
-    <Tabs name="use" label="Ways to use the command" items={uses} />
+    <Tabs name="use" label="Ways to use the command" tall items={uses} />
     {
       uses.map((u, i) => (
         <div
@@ -64,22 +66,55 @@ const uses = [
       ))
     }
   </div>
-  <p class="after" data-reveal>
-    <a class="go" href="/docs/usage/">Every command and option</a>
-  </p>
 </section>
 <style>
   .uses {
-    max-width: 900px;
+    max-width: 1240px;
     margin: clamp(28px, 5vh, 52px) auto 0;
   }
   [role="tabpanel"] {
+    display: grid;
+    gap: 14px;
     margin-top: 26px;
   }
-  [role="tabpanel"] :global(.out) {
-    margin-top: 20px;
+  @media (min-width: 961px) {
+    .uses {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+      gap: clamp(24px, 4vw, 64px);
+      align-items: start;
+    }
+    [role="tabpanel"] {
+      margin: 0;
+    }
+    .uses :global(.tabs) {
+      flex-direction: column;
+      align-items: stretch;
+      width: auto;
+      margin: 0;
+      box-shadow: none;
+    }
+    .uses :global(.tabs::after) {
+      display: none;
+    }
+    .uses :global([role="tab"]) {
+      padding: 20px 0 20px 22px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(20px, 1.8vw, 25px);
+      letter-spacing: -0.025em;
+      text-align: left;
+    }
+    .uses :global([role="tab"][aria-selected="true"]) {
+      box-shadow: inset 4px 0 var(--red);
+    }
   }
-  .after {
-    margin-top: 32px;
+  [role="tabpanel"]:not([hidden]) :global(.out) {
+    animation: drop 0.6s var(--smooth);
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-24px) scale(0.97);
+    }
   }
 </style>

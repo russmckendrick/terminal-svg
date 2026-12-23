@@ -1,6 +1,7 @@
 ---
-// A picture of the Mac app. Until its files exist this holds their place, at
-// the same size. src/assets/app/README.md says how to take them.
+// A picture of the Mac app. Until its files exist, this shows the
+// "until" slot. Without one, `pnpm dev` holds the place with a labelled box and
+// the built site shows nothing. src/assets/app/README.md says how to take them.
 import { getImage } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import { shots, type ShotName } from "../lib/shots";
@@ -9,8 +10,15 @@ interface Props {
   name: ShotName;
   sizes?: string;
   eager?: boolean;
+  /** Centre it, as wide as a section's picture */
+  within?: boolean;
 }
-const { name, sizes = "(min-width: 1300px) 1180px, 92vw", eager } = Astro.props;
+const {
+  name,
+  sizes = "(min-width: 1300px) 1180px, 92vw",
+  eager,
+  within,
+} = Astro.props;
 const { alt, shows, width, height } = shots[name];
 const files = import.meta.glob<ImageMetadata>("../assets/app/*.{png,webp}", {
   import: "default",
@@ -44,39 +52,49 @@ if (!ready)
   );
 ---
 
-{
-  ready ? (
-    modes.map((m) => (
-      <img
-        class:list={["shot", `${m!.mode}-only`]}
-        src={m!.src}
-        srcset={m!.srcSet.attribute}
-        sizes={sizes}
-        width={width}
-        height={height}
-        alt={alt}
-        loading={eager ? "eager" : "lazy"}
-        decoding="async"
-      />
-    ))
-  ) : Astro.slots.has("until") ? (
-    <slot name="until" />
-  ) : (
-    <div
-      class="shot empty"
-      style={`aspect-ratio:${width}/${height}`}
-      data-shot={name}
-    >
-      <p>
-        <>
-          <b>{shows}</b>
-          <span>Picture of the app to come</span>
-        </>
-      </p>
-    </div>
-  )
-}
+{(ready || import.meta.env.DEV) && <slot name="before" />}
+<div class:list={{ within }}>
+  {
+    ready ? (
+      modes.map((m) => (
+        <img
+          class:list={["shot", `${m!.mode}-only`]}
+          src={m!.src}
+          srcset={m!.srcSet.attribute}
+          sizes={sizes}
+          width={width}
+          height={height}
+          alt={alt}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+        />
+      ))
+    ) : (
+      <>
+        <slot name="until" />
+        {import.meta.env.DEV && !Astro.slots.has("until") && (
+          <div
+            class="shot empty"
+            style={`aspect-ratio:${width}/${height}`}
+            data-shot={name}
+          >
+            <p>
+              <b>{shows}</b>
+              <span>
+                {name}-light.png and {name}-dark.png, {width} by {height}
+              </span>
+            </p>
+          </div>
+        )}
+      </>
+    )
+  }
+</div>
 <style>
+  .within {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
   .shot {
     width: 100%;
     height: auto;

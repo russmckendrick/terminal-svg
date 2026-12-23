@@ -20,6 +20,9 @@ importers:
       marked:
         specifier: ^18.0.5
         version: 18.0.5
+      sharp:
+        specifier: 0.35.3
+        version: 0.35.3
     devDependencies:
       '@astrojs/check':
         specifier: ^0.9.9
@@ -2078,8 +2081,7 @@ snapshots:
 
   '@fontsource-variable/jetbrains-mono@5.2.8': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.3':
     optionalDependencies:
@@ -3058,7 +3060,6 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.3
       '@img/sharp-win32-ia32': 0.35.3
       '@img/sharp-win32-x64': 0.35.3
-    optional: true
 
   shiki@4.3.1:
     dependencies:

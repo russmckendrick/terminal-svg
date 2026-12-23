@@ -3,7 +3,6 @@ import Base from "../../layouts/Base.astro";
 import DocsSearch from "../../components/DocsSearch.astro";
 import { docs, type Doc } from "../../lib/docs";
 import { REPO_URL } from "../../lib/releases";
-import { latest, newInOne, out } from "../../site";
 
 export function getStaticPaths() {
   return docs.map((doc) => ({ params: { slug: doc.slug }, props: { doc } }));
@@ -40,32 +39,6 @@ const parts = doc.toc.filter((h) => h.level === 2);
     </div>
     <main id="main">
       <h1>{doc.title}</h1>
-      {
-        !out && (
-          <p class="note">
-            {newInOne.includes(doc.slug) ? (
-              <>This arrives with version 1.0, which isn’t out yet.</>
-            ) : (
-              <>
-                This page is ahead of the version you can install, and describes
-                some things that arrive with 1.0.
-                {latest && (
-                  <>
-                    {" "}
-                    Read it{" "}
-                    <a
-                      href={`${REPO_URL}/blob/${latest.tag}/docs/${doc.slug}.md`}
-                    >
-                      as it was for {latest.tag.replace(/^v/, "")}
-                    </a>
-                    .
-                  </>
-                )}
-              </>
-            )}
-          </p>
-        )
-      }
       <article class="prose" set:html={doc.html} />
       <nav class="next" aria-label="Previous and next page">
         {
@@ -182,13 +155,6 @@ const parts = doc.toc.filter((h) => h.level === 2);
   }
   .parts [aria-current] {
     font-weight: 600;
-  }
-  .note {
-    margin-bottom: 30px;
-    padding: 14px 18px;
-    border-radius: 11px;
-    background: light-dark(#f9e8c4, #46371b);
-    font-size: 16.5px;
   }
   .next {
     display: flex;

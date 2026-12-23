@@ -1,59 +1,298 @@
 ---
+// One wall of terminals, all playing: the sunset in the middle, and two whole
+// windows each side that together are as tall as it is. Scrolling moves the
+// camera in until the sunset is the whole screen.
+import Film from "../Film.astro";
 import Output from "../Output.astro";
-import Shot from "../Shot.astro";
-import { out, words } from "../../site";
+import { output } from "../../lib/output";
+
+const shape = (name: string) => {
+  const { width, height } = output(name);
+  return width / height;
+};
+const sea = output("sea");
+// Paired so that both sides come out the same width
+const sides = [
+  ["tides", "wall-log"],
+  ["fetch", "wall-vim"],
+].map((names) => ({
+  names,
+  // How wide a side is for each pixel of window in it
+  each: 1 / names.reduce((sum, n) => sum + 1 / shape(n), 0),
+}));
+const both = sides[0].each + sides[1].each;
+const middle = sea.width / sea.height;
 ---
 
-<section class="hero">
-  <h1>Record your terminal.</h1>
-  <p class="lead">
-    Press Record, cut the slow parts, and save a picture that plays in a README,
-    your docs or any web page.
-  </p>
-  <p class="start">
-    <a class="button" href="#get">{words.heroButton}</a>
-    <a class="go" href={out ? "#terminal" : "#file"}
-      >{out ? "Use it in a terminal" : "See what it makes"}</a
-    >
-  </p>
-  <p class="small">{words.heroNote}</p>
-  <div class="show">
-    <Shot name="editor" eager>
-      <div class="screen" slot="until">
-        <Output
-          name="log"
-          still="log-still"
-          eager
-          alt="A terminal session, playing. git log draws a graph of a small project's history, and terminal-svg turns it into a picture."
-        />
+<section class="hero night" data-hero data-tone="night">
+  <div
+    class="pin"
+    style={`--middle:${middle.toFixed(4)};--both:${both.toFixed(4)}`}
+  >
+    <div class="words">
+      <h1>Record your terminal.</h1>
+      <p class="lead">
+        terminal-svg records a terminal session and saves it as an animated SVG.
+        Put it in a README, your docs or any web page.
+      </p>
+      <p class="start">
+        <a class="button" href="#get">Install</a>
+        <a class="go" href="#file">See how it works</a>
+      </p>
+    </div>
+    <div class="room">
+      <div class="wall" aria-hidden="true">
+        {
+          sides.map(({ names, each }, i) => (
+            <div
+              class="side"
+              style={`--each:${each.toFixed(4)};order:${i * 2}`}
+            >
+              {names.map((n) => (
+                <div style={`--shape:${shape(n).toFixed(4)}`}>
+                  <Output name={n} still={`${n}-still`} alt="" eager />
+                </div>
+              ))}
+            </div>
+          ))
+        }
+        <div class="place" data-place></div>
       </div>
-    </Shot>
+    </div>
+    <div class="sea">
+      <Film
+        play
+        blocks
+        name="sea"
+        still="sea-still"
+        eager
+        alt="A sunset over moving water, drawn in a terminal with coloured blocks of text."
+      />
+    </div>
+    <p class="caption">
+      <b>A recorded terminal program</b>{" "}
+      {`64 columns by 17 rows, in one SVG. ${sea.kb} KB compressed.`}
+    </p>
   </div>
 </section>
+<script>
+  import { ease, moving, scrolled, span } from "../../scripts/page";
+  const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+  const find = (s: string) => hero.querySelector<HTMLElement>(s)!;
+  const [pin, sea, wall, place] = [".pin", ".sea", ".wall", ".place"].map(find);
+  scrolled(hero, (p) => {
+    if (!moving()) return;
+    pin.style.setProperty("--fly", ease(span(p, 0, 0.8)).toFixed(4));
+    pin.style.setProperty("--gone", span(p, 0.02, 0.2).toFixed(3));
+    pin.style.setProperty("--said", span(p, 0.72, 0.84).toFixed(3));
+    pin.classList.toggle("past", p > 0.8);
+  });
+  // The sunset is drawn at the size it ends at, and starts scaled down into
+  // its place in the wall. The wall is moved by the same camera.
+  const fit = () => {
+    const x = wall.offsetLeft + place.offsetLeft + place.offsetWidth / 2;
+    const y = wall.offsetTop + place.offsetTop + place.offsetHeight / 2;
+    const set = (name: string, v: string) => pin.style.setProperty(name, v);
+    set("--small", String(place.offsetWidth / sea.offsetWidth));
+    set("--dx", `${x - pin.clientWidth / 2}px`);
+    set("--dy", `${y - pin.clientHeight / 2}px`);
+    set("--ox", `${place.offsetLeft + place.offsetWidth / 2}px`);
+    set("--oy", `${place.offsetTop + place.offsetHeight / 2}px`);
+  };
+  const sizes = new ResizeObserver(fit);
+  for (const el of [pin, sea, wall, find(".words")]) sizes.observe(el);
+  document.fonts.ready.then(fit);
+</script>
 <style>
   .hero {
-    padding: clamp(56px, 11vh, 128px) var(--edge) 0;
+    height: 330vh;
+    margin-top: calc(-1 * var(--bar));
+    background: var(--stage);
+    color: var(--ink);
     text-align: center;
+  }
+  .pin {
+    --fly: 0;
+    --gone: 0;
+    --said: 0;
+    --small: 0.48;
+    --dx: 0px;
+    --dy: 22svh;
+    --grow: calc(var(--small) + (1.01 - var(--small)) * var(--fly));
+    --tall: max(100svh, 600px);
+    --gutter: clamp(8px, 1vw, 16px);
+    --side: clamp(16px, 1.7vw, 32px);
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: var(--tall);
+    overflow: hidden;
+  }
+  .pin::before {
+    content: "";
+    position: absolute;
+    inset: 24% -10% -30%;
+    background: radial-gradient(
+      closest-side,
+      rgb(236 110 70 / 0.42),
+      rgb(120 40 90 / 0.24) 55%,
+      transparent
+    );
+  }
+  .words {
+    position: relative;
+    z-index: 3;
+    padding: calc(var(--bar) + clamp(18px, 5.4svh, 74px)) var(--edge) 0;
+    opacity: calc(1 - var(--gone));
+    transform: translateY(calc(var(--gone) * -70px));
+  }
+  .past .words {
+    visibility: hidden;
+  }
+  h1 {
+    font-size: clamp(46px, min(9.2vw, 15svh), 168px);
+  }
+  .lead {
+    margin-top: clamp(12px, 2svh, 24px);
   }
   .start {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 14px 28px;
-    margin: clamp(26px, 4vh, 40px) 0 16px;
+    gap: 12px 28px;
+    margin: clamp(14px, 2.4svh, 30px) 0 0;
   }
-  .show {
-    margin-top: clamp(40px, 7vh, 72px);
+
+  /* As wide as the screen, or as the height left under the words allows */
+  .room {
+    display: grid;
+    place-items: center;
+    padding: clamp(14px, 2.4svh, 28px) var(--side) var(--side);
   }
-  .screen {
-    max-width: 980px;
-    margin: 0 auto;
-    border-radius: clamp(7px, 1.4vw, 16px);
+  .wall {
+    --wide: min(
+      100vw - 2 * var(--side),
+      (var(--tall) - 400px) * (var(--middle) + var(--both))
+    );
+    /* The height at which the three columns add up to that width */
+    --high: calc(
+      (var(--wide) + (var(--both) - 2) * var(--gutter)) /
+        (var(--middle) + var(--both))
+    );
+    position: relative;
+    display: flex;
+    gap: var(--gutter);
+    transform: translate(
+        calc(var(--fly) * -1 * var(--dx)),
+        calc(var(--fly) * -1 * var(--dy))
+      )
+      scale(calc(var(--grow) / var(--small)));
+    transform-origin: var(--ox, 50%) var(--oy, 50%);
+    will-change: transform;
+  }
+  .past .wall {
+    visibility: hidden;
+  }
+  .place {
+    order: 1;
+    width: calc(var(--high) * var(--middle));
+    height: var(--high);
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gutter);
+    width: calc((var(--high) - var(--gutter)) * var(--each));
+  }
+  .side > div {
+    aspect-ratio: var(--shape);
+  }
+  .side :global(img) {
+    height: 100%;
+    border-radius: 9px;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+  .sea {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    top: 50%;
+    width: max(100vw, var(--tall) * var(--middle));
     overflow: hidden;
-    background: var(--terminal);
-    box-shadow:
-      0 0 0 1px light-dark(transparent, #3a362f),
-      0 50px 100px -40px var(--shade);
+    border-radius: calc((1 - var(--fly)) * 10px / var(--small));
+    will-change: transform;
+    transform: translate(-50%, -50%)
+      translate(
+        calc((1 - var(--fly)) * var(--dx)),
+        calc((1 - var(--fly)) * var(--dy))
+      )
+      scale(var(--grow));
+  }
+  .caption {
+    position: absolute;
+    z-index: 4;
+    inset: auto 0 0;
+    padding: 140px var(--edge) clamp(36px, 8svh, 84px);
+    font-size: clamp(18px, 1.8vw, 24px);
+    line-height: 1.4;
+    text-wrap: balance;
+    opacity: var(--said);
+    transform: translateY(calc((1 - var(--said)) * 30px));
+    background: linear-gradient(transparent, rgb(12 12 24 / 0.86) 62%);
+  }
+  .caption b {
+    display: block;
+    margin-bottom: 8px;
+    font-size: clamp(30px, 4.2vw, 60px);
+    line-height: 1.02;
+    font-weight: 600;
+    letter-spacing: -0.05em;
+  }
+  /* Upright screens: the sunset first, and the windows in rows under it */
+  @media (max-aspect-ratio: 1/1) {
+    .pin {
+      --side: 16px;
+    }
+    .wall {
+      --wide: min(100vw - 2 * var(--side), (var(--tall) - 410px) / 1.09);
+      flex-direction: column;
+      width: var(--wide);
+    }
+    .place {
+      order: -1;
+      width: 100%;
+      height: auto;
+      aspect-ratio: var(--middle);
+    }
+    .side {
+      flex-direction: row;
+      width: 100%;
+    }
+    .side > div {
+      flex: var(--shape) 1 0;
+      min-width: 0;
+    }
+    .side :global(img) {
+      border-radius: 6px;
+    }
+  }
+  @media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+    .wall {
+      --wide: min(100vw - 2 * var(--side), (var(--tall) - 390px) / 0.82);
+    }
+    .side ~ .side {
+      display: none;
+    }
+  }
+  :global(html[data-motion="off"]) .hero {
+    height: auto;
+  }
+  :global(html[data-motion="off"]) .pin {
+    position: relative;
+  }
+  :global(html[data-motion="off"]) .caption {
+    display: none;
   }
 </style>

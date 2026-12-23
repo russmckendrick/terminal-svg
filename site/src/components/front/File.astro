@@ -1,166 +1,227 @@
 ---
-// The README's demo, playing as the file it is, with a timeline to pull it
-// about by. The marks are the recording's own events.
-import cast from "../../../../docs/assets/demo.cast?raw";
-import svg from "../../assets/out/demo.svg?raw";
-import url from "../../assets/out/demo.svg?url&no-inline";
+// One recording, wound on by scrolling. Then into it, past where a video
+// would fall apart, until one character is the whole screen and hands over to
+// the red section after it.
+import cast from "../../../recordings/log.cast?raw";
 import Output from "../Output.astro";
+import { output } from "../../lib/output";
 
-const size = `${Math.round(new TextEncoder().encode(svg).length / 1000)} KB`;
-const length = Number(svg.match(/animation-duration:([\d.]+)s/)![1]);
+const file = output("log");
+const still = output("log-still").raw;
 const events = cast
   .trim()
   .split("\n")
   .slice(1)
   .map((l) => JSON.parse(l) as [number, string, string]);
-const at = (t: number) => `${((t / length) * 100).toFixed(2)}%`;
-// One printable character at a time is somebody typing
-const keys = events.filter(([, , text]) => /^[ -~]$/.test(text));
-const typed = {
-  from: keys[0][0],
-  to: keys[keys.length - 1][0],
-  text: keys.map((k) => k[2]).join(""),
-};
-const marks = events
-  .filter(([t]) => t > typed.to)
-  .map(([t, , text]) => ({ t, h: Math.min(100, 26 + text.length * 0.9) }));
-const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
+const share = (t: number) => `${((t / file.length) * 100).toFixed(2)}%`;
+// One printable character at a time is somebody typing; Enter ends the command
+const chips: { from: number; to: number; text: string }[] = [];
+const marks: { t: number; h: number }[] = [];
+let open = false;
+for (const [t, , raw] of events) {
+  const text = raw.replace(/\x1b(\[[\d;?]*[A-Za-z]|[=>])/g, "");
+  if (/^[ -~\b]{1,5}$/.test(text)) {
+    if (!open) chips.push({ from: t, to: t, text: "" });
+    open = true;
+    const chip = chips[chips.length - 1];
+    chip.to = t;
+    // The shell sometimes steps back and writes a letter again
+    for (const c of text)
+      chip.text = c === "\b" ? chip.text.slice(0, -1) : chip.text + c;
+  } else {
+    if (text.includes("\n")) open = false;
+    marks.push({ t, h: Math.min(92, 30 + text.length * 0.5) });
+  }
+}
+// The thickest part of the last prompt, from where its text is drawn
+const prompt = [
+  ...still.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>❯/g),
+].pop()!;
+const into = [Number(prompt[1]) + 5.12, Number(prompt[2]) - 5.1];
 ---
 
-<section class="part stage" id="file">
-  <h2 data-reveal>It’s only a picture.</h2>
-  <p class="lead" data-reveal style="--r:1">
-    One SVG file, {size}. There’s no video or player in it. It moves by itself,
-    stays sharp at any size, and works in an ordinary image tag.
-  </p>
-  <div
-    class="scrub"
-    data-scrub
-    data-url={url}
-    data-length={length}
-    data-reveal
-    style="--r:2"
-  >
-    <div class="screen" style={`aspect-ratio:${width}/${height}`}>
+<section
+  class="reel night"
+  id="file"
+  data-reel
+  data-tone="night"
+  data-url={file.url}
+  data-last={output("log-still").url}
+  data-length={file.length}
+  data-from={(chips[0].to + 0.4).toFixed(2)}
+  data-width={file.width}
+  data-height={file.height}
+  data-into={into.join(" ")}
+>
+  <div class="pin">
+    <div class="view" data-view></div>
+    <div class="first">
+      <h2>The recording is one SVG file</h2>
+      <p class="lead">
+        This one is {file.kb} KB compressed. It goes in an ordinary image tag, with
+        no video or player.
+      </p>
+    </div>
+    <div class="flat">
       <Output
-        name="demo"
-        still="demo-still"
-        alt="A deploy script running in a terminal: a spinner, a progress bar, then a box saying it is done."
+        name="log-still"
+        alt="A terminal session: git log draws a graph of a small project's history, then terminal-svg turns it into a picture."
       />
     </div>
-    <div class="line" data-line hidden>
-      <button type="button" data-play aria-label="Pause"
-        ><svg
-          viewBox="0 0 24 24"
-          width="22"
-          height="22"
-          fill="currentColor"
-          aria-hidden="true"
-          ><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"
-          ></path><path class="play" d="M8 4.5v15l12-7.5z"></path></svg
-        ></button
-      >
+    <div class="line">
       <div class="track">
-        <span
-          class="chip"
-          style={`left:${at(typed.from)};width:${at(typed.to - typed.from)}`}
-          >{typed.text}</span
-        >
         {
           marks.map((m) => (
-            <i style={`left:${at(m.t)};height:${m.h.toFixed(0)}%`} />
+            <i style={`left:${share(m.t)};height:${m.h.toFixed(0)}%`} />
+          ))
+        }
+        {
+          chips.map((c) => (
+            <span
+              class="chip"
+              style={`left:${share(c.from)};width:${share(c.to - c.from)}`}
+            >
+              {c.text}
+            </span>
           ))
         }
         <span class="head"></span>
         <input
           type="range"
           min="0"
-          max={length - 0.01}
+          max={file.length - 0.01}
           step="0.01"
           value="0"
           aria-label="Moment in the recording"
         />
       </div>
-      <output><b data-now>0.0</b> of {length.toFixed(1)} s</output>
+      <p class="small">
+        <span class="how">Scroll, or drag the red line.</span>
+        <output><b data-now>0.0</b> of {file.length.toFixed(1)} s</output>
+      </p>
     </div>
-    <p class="small" data-line hidden>
-      Drag the red line. The timeline is part of this page. The file plays
-      without it.
-    </p>
+    <div class="fill"></div>
+    <div class="second" aria-hidden="true">
+      <b>Vector text, enlarged</b><span>×<span data-times>1</span></span>
+    </div>
+    <p class="sr">The text is vector, so it stays sharp when enlarged.</p>
   </div>
 </section>
-
 <script>
-  import { moving } from "../../scripts/page";
-  const root = document.querySelector<HTMLElement>("[data-scrub]")!;
-  const find = <T extends Element>(s: string) => root.querySelector<T>(s)!;
-  const length = Number(root.dataset.length);
+  import { load, open, type Film } from "../../scripts/film";
+  import { clamp, moving, scrolled, span } from "../../scripts/page";
+  const root = document.querySelector<HTMLElement>("[data-reel]")!;
+  const find = <T extends Element = HTMLElement>(s: string) =>
+    root.querySelector<T>(s)!;
+  const { url, last: end, length, width, into } = root.dataset;
+  const [long, W, from] = [length, width, root.dataset.from].map(Number);
+  const target = into!.split(" ").map(Number);
+  const pin = find(".pin");
+  const flat = find(".flat");
   const range = find<HTMLInputElement>("input");
-  const now = find<HTMLElement>("[data-now]");
-  const button = find<HTMLButtonElement>("[data-play]");
-  let parts: Animation[] = [];
-  let playing = false;
-  let visible = false;
-  let frame = 0;
+  const times = find("[data-times]");
+  let film: Film | null = null;
+  // Its last frame alone, which is lighter to fly into
+  let close: SVGSVGElement | null = null;
+  let zoom = 0;
 
+  let at = -1;
   const show = (t: number) => {
+    if (t === at) return;
+    at = t;
+    film?.seek(t);
     range.value = String(t);
     range.setAttribute("aria-valuetext", `${t.toFixed(1)} seconds`);
-    now.textContent = t.toFixed(1);
-    root.style.setProperty("--at", String(t / length));
-  };
-  const seek = (t: number) => {
-    for (const p of parts) p.currentTime = t * 1000;
-    show(t);
-  };
-  const tick = () => {
-    show((Number(parts[0]?.currentTime ?? 0) / 1000) % length);
-    frame = requestAnimationFrame(tick);
-  };
-  const play = (on: boolean) => {
-    playing = on;
-    button.ariaLabel = on ? "Pause" : "Play";
-    root.classList.toggle("paused", !on);
-    cancelAnimationFrame(frame);
-    for (const p of parts) on ? p.play() : p.pause();
-    if (on && visible) tick();
+    find("[data-now]").textContent = t.toFixed(1);
+    pin.style.setProperty("--at", String(t / long));
   };
 
-  // The same file again, as a document this page may look inside.
-  const open = () => {
-    const file = document.createElement("object");
-    file.type = "image/svg+xml";
-    file.tabIndex = -1;
-    file.ariaHidden = "true";
-    file.addEventListener("load", () => {
-      parts = file.contentDocument?.getAnimations() ?? [];
-      if (!parts.length) return file.remove();
-      root.classList.add("ready");
-      root
-        .querySelectorAll<HTMLElement>("[data-line]")
-        .forEach((l) => (l.hidden = false));
-      seek(moving() ? 0 : 7.4);
-      play(moving());
-    });
-    file.data = root.dataset.url!;
-    find(".screen").append(file);
+  let shown: SVGSVGElement | null = null;
+  let seen = "";
+  // A camera over the drawing. Moving the drawing's own view box, rather than
+  // stretching it, is what keeps every edge sharp all the way in.
+  const look = () => {
+    if (!film) return;
+    const box = flat.getBoundingClientRect();
+    const all = pin.getBoundingClientRect();
+    const [vw, vh] = [all.width, all.height];
+    const near = box.width / W;
+    // Text drawn any larger than this starts to wander
+    const far = Math.min(Math.hypot(vw, vh) / 1.9, 600);
+    const scale = near * (far / near) ** zoom;
+    // How far the target is from the middle of the screen, closing to nothing
+    const left = (1 - zoom) ** 1.6;
+    const dx = (box.left - all.left + target[0] * near - vw / 2) * left;
+    const dy = (box.top - all.top + target[1] * near - vh / 2) * left;
+    const x = target[0] - (vw / 2 + dx) / scale;
+    const y = target[1] - (vh / 2 + dy) / scale;
+    const drawn = zoom > 0 && close ? close : film.root;
+    const view = [x, y, vw / scale, vh / scale]
+      .map((n) => n.toFixed(4))
+      .join(" ");
+    if (drawn === shown && view === seen) return;
+    if (drawn !== shown) {
+      film.element.style.visibility = drawn === film.root ? "" : "hidden";
+      const other = close?.ownerDocument.defaultView?.frameElement;
+      if (other)
+        (other as HTMLElement).style.visibility =
+          drawn === close ? "" : "hidden";
+    }
+    shown = drawn;
+    seen = view;
+    drawn.setAttribute("viewBox", view);
+    const by = scale / near;
+    times.textContent = by < 10 ? by.toFixed(1) : String(Math.round(by));
   };
+
   new IntersectionObserver(
-    ([e], all) => {
+    async ([e], all) => {
       if (!e.isIntersecting) return;
       all.disconnect();
-      open();
+      film = await open(url!, long, find("[data-view]"));
+      if (!film) return;
+      const last = await load(end!, find("[data-view]"));
+      close = (last?.contentDocument?.documentElement ??
+        null) as SVGSVGElement | null;
+      if (last) last.style.visibility = "hidden";
+      for (const el of [film.root, close]) {
+        el?.setAttribute("width", "100%");
+        el?.setAttribute("height", "100%");
+      }
+      root.classList.add("open");
+      show(moving() ? from : long - 0.1);
+      look();
+      dispatchEvent(new Event("resize"));
     },
-    { rootMargin: "500px" },
+    { rootMargin: "900px" },
   ).observe(root);
-  new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
-    cancelAnimationFrame(frame);
-    if (visible && playing) tick();
-  }).observe(root);
 
-  button.addEventListener("click", () => play(!playing));
-  // A hundredth of a second is right for dragging, and far too little for a key
+  let last = -1;
+  scrolled(root, (p) => {
+    if (!film) return;
+    if (moving() && p !== last) {
+      // It starts with the first command typed, so there is something to see
+      show(from + span(p, 0.03, 0.46) * (long - 0.1 - from));
+      zoom = span(p, 0.5, 0.88);
+      pin.style.setProperty("--first", String(1 - span(p, 0.47, 0.54)));
+      pin.style.setProperty(
+        "--second",
+        String(Math.min(span(p, 0.63, 0.69), 1 - span(p, 0.78, 0.83))),
+      );
+    }
+    pin.style.setProperty("--red", moving() ? String(span(p, 0.8, 0.86)) : "0");
+    if (!moving()) zoom = 0;
+    // The bar at the top matches what the screen has become
+    const tone = moving() && p > 0.83 ? "red" : "night";
+    if (tone !== root.dataset.tone) {
+      root.dataset.tone = tone;
+      dispatchEvent(new Event("resize"));
+    }
+    last = p;
+    look();
+  });
+
+  range.addEventListener("input", () => show(Number(range.value)));
   range.addEventListener("keydown", (e) => {
     const by = {
       ArrowRight: 0.2,
@@ -170,72 +231,90 @@ const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
     }[e.key];
     if (!by) return;
     e.preventDefault();
-    if (playing) play(false);
-    seek(Math.max(0, Math.min(length - 0.01, Number(range.value) + by)));
+    show(clamp(Number(range.value) + by, 0, long - 0.01));
   });
-  range.addEventListener("input", () => {
-    const t = Number(range.value);
-    if (playing) play(false);
-    seek(t);
-  });
-  addEventListener("motionchange", () => parts.length && play(moving()));
 </script>
-
 <style>
-  .scrub {
-    max-width: 940px;
-    margin: clamp(40px, 7vh, 72px) auto 0;
-  }
-  .screen {
+  .reel {
     position: relative;
-    overflow: hidden;
-    border-radius: clamp(6px, 1.7vw, 17px);
-    background: var(--terminal);
-    box-shadow:
-      0 0 0 1px light-dark(transparent, #3a362f),
-      0 40px 80px -36px var(--shade);
+    background: var(--stage);
+    color: var(--ink);
+    text-align: center;
   }
-  .screen :global(object) {
+  .pin {
+    --at: 0;
+    --first: 1;
+    --second: 0;
+    position: relative;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-items: center;
+    gap: clamp(18px, 3.4svh, 36px);
+    min-height: 100svh;
+    padding: calc(var(--bar) + clamp(16px, 5svh, 56px)) var(--edge)
+      clamp(18px, 4.5svh, 48px);
+    overflow: hidden;
+  }
+  :global(html[data-motion="on"]) .open {
+    height: 620vh;
+  }
+  :global(html[data-motion="on"]) .open .pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+  /* The next section is the same red, and starts over the end of this one */
+  :global(html[data-motion="on"]) .open ~ :global(.record) {
+    margin-top: -68vh;
+  }
+  .view {
+    position: absolute;
+    inset: 0;
+  }
+  .view :global(object) {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0;
-    pointer-events: none;
     color-scheme: light;
+    pointer-events: none;
   }
-  .ready .screen :global(object) {
-    opacity: 1;
+  .first,
+  .line {
+    position: relative;
+    z-index: 1;
+    opacity: var(--first);
   }
-  .ready .screen :global(img) {
+  .lead {
+    max-width: 40em;
+    margin-top: 14px;
+  }
+  h2 {
+    font-size: clamp(38px, min(6.2vw, 11svh), 84px);
+  }
+  .flat {
+    align-self: center;
+    /* Its height is what the words and the timeline leave */
+    width: min(100%, 1240px, max(300px, (100svh - 430px) * 1.83));
+    overflow: hidden;
+    border-radius: 15px;
+  }
+  .open .flat {
     visibility: hidden;
   }
+  .open:global(.reel) .flat {
+    aspect-ratio: 624.8 / 341;
+  }
   .line {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 14px;
-    margin-top: 26px;
+    width: min(100%, 1240px, 124svh);
+    visibility: hidden;
   }
-  .line button {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 11px;
-    background: var(--ink);
-    color: var(--paper);
-  }
-  .play,
-  .paused .pause {
-    display: none;
-  }
-  .paused .play {
-    display: block;
+  .open .line {
+    visibility: visible;
   }
   .track {
     position: relative;
-    height: 60px;
+    height: 56px;
     border-radius: 9px;
     background: var(--paper);
   }
@@ -244,19 +323,19 @@ const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
     bottom: 0;
     width: 2px;
     background: var(--ink);
-    opacity: 0.26;
+    opacity: 0.4;
   }
   .chip {
     position: absolute;
-    top: 9px;
-    bottom: 9px;
+    top: 8px;
+    bottom: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
     padding: 0 8px;
     border-radius: 5px;
-    background: var(--amber);
+    background: #f1c46f;
     color: #1a1917;
-    font: 550 13px/42px var(--mono);
+    font: 550 13px/40px var(--mono);
     text-align: left;
     white-space: nowrap;
   }
@@ -265,11 +344,11 @@ const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
     z-index: 1;
     top: -9px;
     bottom: -5px;
-    left: calc(var(--at, 0) * 100%);
+    left: calc(var(--at) * 100%);
     width: 3px;
     margin-left: -1.5px;
     border-radius: 3px;
-    background: var(--red);
+    background: #ee6a52;
   }
   .head::before {
     content: "";
@@ -279,7 +358,7 @@ const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
     width: 17px;
     height: 17px;
     border-radius: 5px 5px 50% 50%;
-    background: var(--red);
+    background: #ee6a52;
   }
   /* Wider than the track by half a thumb each side, so the two agree */
   .track input {
@@ -299,40 +378,60 @@ const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
     appearance: none;
     -webkit-appearance: none;
     width: 24px;
-    height: 78px;
+    height: 74px;
   }
   .track input::-moz-range-thumb {
     width: 24px;
-    height: 78px;
+    height: 74px;
     border: 0;
   }
   .track:has(:focus-visible) {
-    outline: 3px solid var(--red);
-    outline-offset: 4px;
+    outline: 3px solid #ee6a52;
+    outline-offset: 5px;
   }
-  output {
-    min-width: 6.6em;
-    font-size: 15px;
+  .line p {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 14px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
-    color: var(--soft);
   }
   output b {
     color: var(--ink);
   }
-  .small {
-    margin-top: 20px;
+  .fill {
+    position: absolute;
+    inset: 0;
+    background: #ee6a52;
+    opacity: var(--red, 0);
+    pointer-events: none;
+  }
+  .second {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    gap: 10px;
+    opacity: var(--second);
+    pointer-events: none;
+    text-shadow:
+      0 2px 40px #12110f,
+      0 0 14px #12110f;
+  }
+  .second b {
+    font-size: clamp(32px, 5.6vw, 84px);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.056em;
+  }
+  .second > span {
+    font: 500 clamp(20px, 2.4vw, 32px) / 1.2 var(--mono);
+    letter-spacing: 0;
+    color: #f1c46f;
   }
   @media (max-width: 640px) {
-    .line {
-      grid-template-columns: 44px minmax(0, 1fr);
-    }
-    .track {
-      grid-column: 1 / -1;
-      grid-row: 1;
-    }
     .chip {
-      padding: 0 5px;
+      padding: 0 4px;
       font-size: 10px;
     }
   }

@@ -5,11 +5,19 @@ interface Props {
   label: string;
   items: { id: string; label: string }[];
   on?: string;
+  /** Drawn as a column on wide screens, so up and down move through it too */
+  tall?: boolean;
 }
-const { name, label, items, on = items[0].id } = Astro.props;
+const { name, label, items, on = items[0].id, tall } = Astro.props;
 ---
 
-<div class="tabs" role="tablist" aria-label={label} data-tabs={name}>
+<div
+  class="tabs"
+  role="tablist"
+  aria-label={label}
+  data-tabs={name}
+  data-tall={tall}
+>
   {
     items.map((t) => (
       <button

@@ -50,7 +50,9 @@ export function tabs() {
     });
     list.addEventListener("keydown", (e) => {
       const at = all.indexOf(document.activeElement as HTMLButtonElement);
+      const tall = "tall" in list.dataset;
       const to = {
+        ...(tall && { ArrowDown: at + 1, ArrowUp: at - 1 }),
         ArrowRight: at + 1,
         ArrowLeft: at - 1,
         Home: 0,
@@ -75,4 +77,31 @@ export function tabs() {
     }).observe(list);
     document.fonts.ready.then(mark);
   }
+}
+
+export const clamp = (v: number, lo = 0, hi = 1) =>
+  Math.min(hi, Math.max(lo, v));
+/** How far `v` is from `a` to `b`, from 0 to 1 */
+export const span = (v: number, a: number, b: number) =>
+  clamp((v - a) / (b - a));
+export const ease = (t: number) =>
+  t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+
+/** Call back with how far a tall section has been scrolled, as it changes */
+export function scrolled(
+  section: HTMLElement,
+  draw: (progress: number) => void,
+) {
+  let due = 0;
+  const run = () => {
+    due = 0;
+    const r = section.getBoundingClientRect();
+    if (r.bottom < -innerHeight || r.top > innerHeight * 2) return;
+    draw(clamp(-r.top / Math.max(1, r.height - innerHeight)));
+  };
+  const ask = () => (due ||= requestAnimationFrame(run));
+  addEventListener("scroll", ask, { passive: true });
+  addEventListener("resize", ask);
+  addEventListener("motionchange", ask);
+  ask();
 }

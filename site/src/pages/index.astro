@@ -2,7 +2,8 @@
 import Base from "../layouts/Base.astro";
 import Hero from "../components/front/Hero.astro";
 import File from "../components/front/File.astro";
-import App from "../components/front/App.astro";
+import Record from "../components/front/Record.astro";
+import Cut from "../components/front/Cut.astro";
 import Secrets from "../components/front/Secrets.astro";
 import Assistant from "../components/front/Assistant.astro";
 import Terminal from "../components/front/Terminal.astro";
@@ -13,13 +14,14 @@ import { words } from "../site";
 ---
 
 <Base
-  title="terminal-svg: record your terminal as a picture that plays"
+  title="terminal-svg: record your terminal as an animated SVG"
   description={words.description}
 >
   <main id="main">
     <Hero />
     <File />
-    <App />
+    <Record />
+    <Cut />
     <Secrets />
     <Assistant />
     <Terminal />

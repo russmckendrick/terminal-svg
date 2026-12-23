@@ -1,37 +1,26 @@
 ---
-// A picture terminal-svg made, from src/assets/out. One that moves can come
-// with a still, which is what is shown when motion is off.
+// A picture terminal-svg made. One that moves comes with a still, which is
+// what is shown when motion is off.
+import { output } from "../lib/output";
 interface Props {
   name: string;
+  folder?: string;
   alt: string;
   still?: string;
   eager?: boolean;
   class?: string;
 }
-const { name, alt, still, eager, class: extra } = Astro.props;
-const urls = import.meta.glob<string>("../assets/out/*.svg", {
-  query: "?url&no-inline",
-  import: "default",
-  eager: true,
-});
-const raws = import.meta.glob<string>("../assets/out/*.svg", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-const file = (n: string) => {
-  const path = `../assets/out/${n}.svg`;
-  const [, width, height] = raws[path].match(
-    /width="([\d.]+)" height="([\d.]+)"/,
-  )!;
-  return { src: urls[path], width, height };
+const { name, folder, alt, still, eager, class: extra } = Astro.props;
+const image = (n: string, f?: string) => {
+  const { url, width, height } = output(n, f);
+  return { src: url, width, height };
 };
 const loading = eager ? "eager" : "lazy";
 ---
 
 <img
   class:list={["out", extra, { moves: still }]}
-  {...file(name)}
+  {...image(name, folder)}
   alt={alt}
   loading={loading}
   decoding="async"
@@ -40,7 +29,7 @@ const loading = eager ? "eager" : "lazy";
   still && (
     <img
       class:list={["out still", extra]}
-      {...file(still)}
+      {...image(still)}
       alt={alt}
       loading={loading}
       decoding="async"

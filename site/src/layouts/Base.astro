@@ -2,7 +2,6 @@
 import "../styles/global.css";
 import mark from "../../../docs/assets/logo-mark.svg?url&no-inline";
 import { REPO_URL } from "../lib/releases";
-import { words } from "../site";
 
 interface Props {
   title: string;
@@ -60,7 +59,7 @@ const here = (href: string) =>
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Record your terminal. A terminal session, drawn by terminal-svg."
+      content="Record your terminal. A sunset drawn in a terminal, saved by terminal-svg."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <script is:inline>
@@ -118,7 +117,7 @@ const here = (href: string) =>
             ></path></svg
           >
         </button>
-        <a class="button get" href="/#get">{words.navButton}</a>
+        <a class="button get" href="/#get">Install</a>
         <button
           type="button"
           class="more"
@@ -203,6 +202,23 @@ const here = (href: string) =>
       system.addEventListener("change", label);
       label();
 
+      // The bar takes its colours from whatever is under it.
+      const bar = document.querySelector<HTMLElement>(".top")!;
+      const tones = [...document.querySelectorAll<HTMLElement>("[data-tone]")];
+      const under = () => {
+        const on = tones.find((t) => {
+          const r = t.getBoundingClientRect();
+          return r.top <= 27 && r.bottom > 27;
+        });
+        bar.dataset.on = on?.dataset.tone ?? "";
+        bar.classList.toggle("night", on?.dataset.tone === "night");
+      };
+      if (tones.length) {
+        addEventListener("scroll", under, { passive: true });
+        addEventListener("resize", under);
+        under();
+      }
+
       const menu = document.getElementById("menu")!;
       menu.addEventListener("click", (e) => {
         if ((e.target as Element).closest("a")) menu.hidePopover();
@@ -226,22 +242,40 @@ const here = (href: string) =>
 
 <style>
   .top {
+    --tint: light-dark(rgb(255 253 248 / 0.94), rgb(36 33 29 / 0.94));
     position: sticky;
     z-index: 20;
     top: 0;
     height: var(--bar);
-    background: light-dark(rgb(255 253 248 / 0.86), rgb(36 33 29 / 0.84));
-    backdrop-filter: blur(18px) saturate(1.5);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    background: var(--tint);
+    color: var(--ink);
+    transition: background 0.4s;
+  }
+  .top[data-on="night"] {
+    --tint: rgb(18 17 15 / 0.84);
+  }
+  .top[data-on="red"] {
+    --tint: rgb(238 106 82 / 0.93);
+    --soft: #45150b;
+    color-scheme: light;
+  }
+  .top[data-on="amber"] {
+    --tint: rgb(241 196 111 / 0.94);
+    --soft: #523d10;
+    color-scheme: light;
+  }
+  .top[data-on="theme"] {
+    --tint: rgb(18 17 15 / 0.84);
+    color-scheme: dark;
   }
   .top > div {
     display: flex;
     align-items: center;
     gap: clamp(14px, 2vw, 26px);
-    max-width: 1180px;
+    max-width: calc(1240px + 2 * var(--edge));
     height: 100%;
     margin: 0 auto;
-    padding: 0 clamp(16px, 3vw, 28px);
+    padding: 0 var(--edge);
     font-size: 15.5px;
   }
   .home {
@@ -332,14 +366,17 @@ const here = (href: string) =>
     border-top: 1px solid var(--line);
     background: var(--side);
   }
+  :global(main:has(> .night:last-of-type)) + footer {
+    margin-top: 0;
+  }
   footer div {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px 32px;
-    max-width: 1180px;
+    max-width: calc(1240px + 2 * var(--edge));
     margin: 0 auto;
-    padding: 26px clamp(16px, 3vw, 28px) 34px;
+    padding: 26px var(--edge) 34px;
     font-size: 14.5px;
     color: var(--soft);
   }

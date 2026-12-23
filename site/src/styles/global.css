@@ -23,7 +23,7 @@
   --mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
   --edge: clamp(20px, 5vw, 64px);
   --bar: 54px;
-  --gap: clamp(96px, 16vh, 200px);
+  --gap: clamp(76px, 13vh, 150px);
   --smooth: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 html[data-theme="light"] {
@@ -222,6 +222,25 @@ object {
   font-size: clamp(18px, 1.7vw, 23px);
   line-height: 1.42;
   color: var(--soft);
+  text-wrap: balance;
+}
+/* Or with the heading on the left and what it means on the right */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 20px clamp(32px, 6vw, 96px);
+  align-items: end;
+  max-width: 1240px;
+  margin: 0 auto;
+  text-align: left;
+}
+.head .lead {
+  margin: 0 0 0.35em;
+}
+@media (max-width: 860px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .small {
   font-size: 15px;
@@ -230,6 +249,10 @@ object {
 .show {
   max-width: 1180px;
   margin: clamp(40px, 7vh, 76px) auto 0;
+}
+/* Until there is a picture to put in it */
+.show:not(:has(img, object, .shot)) {
+  display: none;
 }
 
 [data-reveal] {

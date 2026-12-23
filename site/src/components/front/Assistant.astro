@@ -1,137 +1,217 @@
 ---
+// A recording made through the MCP server, and the calls that made it, in
+// time with each other.
 import made from "../../data/made.json";
 import Code from "../Code.astro";
-import Output from "../Output.astro";
+import Film from "../Film.astro";
 import Shot from "../Shot.astro";
-import Soon from "../Soon.astro";
-import { out } from "../../site";
-const says = (
-  call: string,
-  args: { text?: string; cols?: number; rows?: number },
-) =>
-  call === "record_start"
-    ? `a terminal, ${args.cols} by ${args.rows}`
-    : call === "record_input"
-      ? args.text
+
+import { output } from "../../lib/output";
+
+const SPEED = 1.5; // what record.py asked render for
+const { length } = output("vim");
+type Args = {
+  text?: string;
+  keys?: string[];
+  cols?: number;
+  rows?: number;
+  at?: number;
+};
+const steps = (made as unknown as [string, Args][]).map(([call, a]) => ({
+  call,
+  at:
+    call === "record_start"
+      ? 0
+      : call === "render"
+        ? length - 0.4
+        : (a.at ?? 0) / SPEED,
+  says:
+    call === "record_start"
+      ? `a terminal, ${a.cols} by ${a.rows}`
       : call === "render"
         ? "draws the picture"
-        : "saves the recording";
+        : call === "record_stop"
+          ? "saves the recording"
+          : a.text!.trim(),
+  keys: a.keys ?? [],
+}));
 ---
 
-<section class="part stage" id="ai">
-  <Soon />
-  <h2 data-reveal>Ask Claude to record it.</h2>
+<section class="ai night" id="ai" data-tone="night">
+  <h2 data-reveal>Record with Claude</h2>
   <p class="lead" data-reveal style="--r:1">
-    terminal-svg is an MCP server too. Claude, or any assistant that can start
-    one, opens a terminal, types the commands and brings back the picture.
+    terminal-svg includes an MCP server. Claude, or any other assistant that
+    supports MCP, can open a terminal, type in it and save the picture.
   </p>
-  <div class="made" data-reveal style="--r:2">
+  <div class="made" data-made data-reveal style="--r:2">
     <div class="ask">
       <p class="you">
-        Record my git log, then turn it into a picture and show how big it is.
+        Write a small Python program in vim, run it, and record the whole thing.
       </p>
-      <ol>
-        {
-          made.log.map(([call, args]) => (
-            <li>
-              <>
-                <b>{call}</b>
-                <span>{says(call as string, args as {})}</span>
-              </>
-            </li>
-          ))
-        }
-      </ol>
+      <div class="steps">
+        <ol>
+          {
+            steps.map((s) => (
+              <li data-at={s.at.toFixed(2)}>
+                <>
+                  <b>{s.call}</b>
+                  <span>
+                    {s.says}
+                    {s.keys.map((k) => (
+                      <kbd>{k}</kbd>
+                    ))}
+                  </span>
+                </>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
     </div>
     <div class="screen">
-      <Output
-        name="log"
-        still="log-still"
-        alt="The recording those steps made: git log, the same log piped into terminal-svg, and the size of the file."
+      <Film
+        name="vim"
+        still="vim-still"
+        alt="vim opens, a short Python program is typed with its syntax coloured, and running it says hello to Ada, Grace and Linus in three colours."
       />
     </div>
   </div>
   <p class="small" data-reveal>
-    This picture was recorded through the MCP server, with these calls.
+    These are the MCP calls that made this recording.
   </p>
-  <div class="follow">
-    <h3 data-reveal>Watch it work. Stop it if you like.</h3>
-    <p class="lead" data-reveal>
-      The Mac app shows an assistant’s recording as it happens, with every step
-      it takes. Commands run for real, on your computer, so keep your assistant
-      asking before it runs one.
-    </p>
-    <div class="show" data-reveal><Shot name="assistant" /></div>
-  </div>
   <div class="set" data-reveal>
-    {
-      out ? (
-        <>
-          <Code
-            title="Set it up in Claude Code"
-            lines={[
-              "claude mcp add --scope user terminal-svg -- terminal-svg mcp",
-            ]}
-          />
-          <p class="small">
-            Using Claude Desktop or something else?{" "}
-            <a href="/docs/mcp/">See the setup for each</a>.
-          </p>
-        </>
-      ) : (
-        <p>
-          <a class="go" href="/docs/mcp/">
-            Read how it will work
-          </a>
-        </p>
-      )
-    }
+    <Code
+      title="Set it up in Claude Code"
+      lines={["claude mcp add --scope user terminal-svg -- terminal-svg mcp"]}
+    />
+    <p class="small">
+      Using Claude Desktop or something else?{" "}
+      <a href="/docs/mcp/">See the setup for each</a>.
+    </p>
   </div>
+  <Shot name="assistant" within>
+    <h3 slot="before">Watch or stop an assistant’s recording</h3>
+    <p class="lead" slot="before">
+      The Mac app shows each step while an assistant records, and has a Stop
+      button. The commands really run on your computer, so set your assistant to
+      ask before it runs one.
+    </p>
+  </Shot>
 </section>
+<script>
+  import { clock, near } from "../../scripts/film";
+  import { clamp, moving } from "../../scripts/page";
+  const root = document.querySelector<HTMLElement>("[data-made]")!;
+  const steps = [...root.querySelectorAll<HTMLElement>("li")];
+  const film = await near(root.querySelector<HTMLElement>("[data-film]")!);
+  if (film) {
+    let t = 0;
+    let was = -1;
+    const list = root.querySelector("ol")!;
+    root.classList.add("live");
+    clock(root, (passed) => {
+      t = !moving()
+        ? film.length - 0.1
+        : t > film.length + 1.5
+          ? 0
+          : t + passed;
+      film.seek(t);
+      const at = steps.findLastIndex((s) => Number(s.dataset.at) <= t);
+      if (at === was) return;
+      was = at;
+      // Wind the list on, so the step being taken stays in the middle of it
+      const { offsetTop: top, offsetHeight: tall } = steps[at];
+      const spare = list.offsetHeight - list.parentElement!.clientHeight;
+      const up = top + tall / 2 - list.parentElement!.clientHeight / 2;
+      list.style.transform = `translateY(${-clamp(up, 0, Math.max(0, spare))}px)`;
+      steps.forEach((s, i) => {
+        s.classList.toggle("done", i < at);
+        s.classList.toggle("now", i === at);
+      });
+    });
+  }
+</script>
 <style>
+  .ai {
+    padding: clamp(84px, 14vh, 160px) var(--edge);
+    background: var(--stage);
+    color: var(--ink);
+    text-align: center;
+  }
   .made {
     display: grid;
-    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
-    gap: clamp(24px, 4vw, 56px);
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    gap: clamp(24px, 4vw, 60px);
     align-items: center;
-    max-width: 1180px;
-    margin: clamp(40px, 7vh, 72px) auto 26px;
+    max-width: 1240px;
+    margin: clamp(40px, 7vh, 76px) auto 30px;
     text-align: left;
   }
   .you {
     padding: 16px 20px;
     border-radius: 14px 14px 14px 4px;
-    background: var(--paper);
+    background: var(--field);
     font-size: 19px;
     line-height: 1.4;
   }
+  .steps {
+    margin-top: 22px;
+    padding: 4px 0 0 5px;
+  }
+  :global(html[data-motion="on"]) .live .steps {
+    height: clamp(250px, 24vw, 330px);
+    overflow: hidden;
+    mask-image: linear-gradient(
+      transparent,
+      #000 34px calc(100% - 60px),
+      transparent
+    );
+  }
   ol {
-    margin-top: 24px;
-    font: 14px/1.5 var(--mono);
+    position: relative;
+    transition: transform 0.6s var(--smooth);
+    font: 14px/1.45 var(--mono);
     letter-spacing: 0;
   }
   li {
     position: relative;
-    padding: 0 0 14px 24px;
+    padding: 0 0 11px 26px;
+    transition: opacity 0.3s;
   }
   li::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 6px;
-    width: 9px;
-    height: 9px;
-    border-radius: 3px;
+    top: 5px;
+    width: 11px;
+    height: 11px;
+    border-radius: 3.5px;
     background: var(--ink);
+    transition:
+      background 0.2s,
+      box-shadow 0.3s;
   }
   li:not(:last-child)::after {
     content: "";
     position: absolute;
-    left: 4px;
-    top: 15px;
-    bottom: -6px;
+    left: 5px;
+    top: 16px;
+    bottom: -5px;
     width: 1px;
-    background: light-dark(#b9b2a3, #3a362f);
+    background: var(--line);
+  }
+  .live li {
+    opacity: 0.62;
+  }
+  .live .done {
+    opacity: 0.86;
+  }
+  .live .now {
+    opacity: 1;
+  }
+  .live .now::before {
+    background: #ee6a52;
+    box-shadow: 0 0 0 5px rgb(238 106 82 / 0.26);
   }
   li b {
     display: block;
@@ -141,31 +221,46 @@ const says = (
     color: var(--soft);
     overflow-wrap: anywhere;
   }
+  .now span {
+    color: #f1c46f;
+  }
+  kbd {
+    margin-left: 7px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--field);
+    font-size: 12px;
+    color: var(--soft);
+  }
   .screen {
     overflow: hidden;
-    border-radius: clamp(6px, 1vw, 12px);
+    border-radius: clamp(6px, 1.2vw, 15px);
     background: var(--terminal);
     box-shadow:
-      0 0 0 1px light-dark(transparent, #3a362f),
-      0 40px 80px -36px var(--shade);
-  }
-  .follow {
-    margin-top: clamp(72px, 12vh, 140px);
-  }
-  .follow h3 {
-    font-size: clamp(28px, 3.6vw, 46px);
-    letter-spacing: -0.042em;
+      0 0 0 1px var(--line),
+      0 0 120px -20px rgb(141 176 201 / 0.3);
   }
   .set {
     max-width: 720px;
-    margin: clamp(40px, 7vh, 64px) auto 0;
+    margin: 34px auto 0;
   }
   .set .small {
     margin-top: 18px;
   }
+  h3 {
+    margin-top: clamp(80px, 13vh, 150px);
+    font-size: clamp(28px, 3.8vw, 50px);
+    letter-spacing: -0.045em;
+  }
+  h3 ~ .lead {
+    margin-bottom: clamp(36px, 6vh, 60px);
+  }
   @media (max-width: 860px) {
     .made {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .screen {
+      order: -1;
     }
   }
 </style>

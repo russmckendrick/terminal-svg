@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Make the site's recordings again, by asking terminal-svg's MCP server.
 
-    python3 site/scripts/record.py path/to/terminal-svg
+    python3 site/scripts/record.py path/to/terminal-svg [log|samples|vim|secret ...]
+
+With no names it does all of them, in about a minute.
 
 Every command is really run, in a throwaway folder with a plain zsh and a
 starship prompt, so nothing of yours is in the picture. Writes the casts to
 site/recordings/ and the calls that made them to site/src/data/made.json.
 Then run scripts/render.sh to draw the pictures.
 """
-import json, os, pathlib, shutil, subprocess, sys, tempfile
+import json, pathlib, shutil, subprocess, sys, tempfile, time
 
 SITE = pathlib.Path(__file__).resolve().parent.parent
 BIN = str(pathlib.Path(sys.argv[1]).resolve())
+WANT = set(sys.argv[2:]) or {"log", "samples", "vim", "secret"}
 KEEP = SITE / "recordings"
 OUT = SITE / "src/assets/out"
 
@@ -85,45 +88,85 @@ def tool(name, /, **args):
     return text
 
 
-def record(name, cols, rows, *typed, wait=None):
-    calls = [["record_start", {"name": name, "cols": cols, "rows": rows}]]
-    out = tool("record_start", name=name, cols=cols, rows=rows, cwd=str(project))
-    print(out)
-    session = next(w.strip("`\".,") for l in out.splitlines() if "ession" in l for w in l.split() if any(c.isdigit() for c in w))
+def session_in(text):
+    return next(line.split()[-1] for line in text.splitlines() if line.startswith("session:"))
+
+
+def record(name, cols, rows, *typed):
+    session = session_in(tool("record_start", name=name, cols=cols, rows=rows, cwd=str(project)))
     for text in typed:
-        shown = tool("record_input", session=session, text=text, keys=["Enter"])
-        calls.append(["record_input", {"text": text, "keys": ["Enter"]}])
-        print(shown)
-    print(tool("record_stop", session=session))
-    calls.append(["record_stop", {}])
+        tool("record_input", session=session, text=text, keys=["Enter"])
+    print(tool("record_stop", session=session).splitlines()[0])
     shutil.copy(library / f"{name}.cast", KEEP / f"{name}.cast")
-    return calls
 
 
-made = {}
-made["log"] = record("log", 72, 17,
-    "git log --oneline --graph --color",
-    "git log --oneline --graph --color | terminal-svg -o log.svg",
-    "du -h log.svg")
-# An SVG keeps the options it was drawn with, so give it a path with no name in it
-shutil.copy(SITE / "scripts/look/ink.toml", project)
-tool("render", recording="log", output=str(OUT / "log.svg"), overwrite=True,
-     style={"theme": "./ink.toml", "no_shadow": True, "title": ""})
-made["log"].append(["render", {}])
-# What the front page's "in front of any command" tabs show, by running them
-def run(line, made_file, out):
-    subprocess.run(["/bin/zsh", "-c", line], cwd=project, check=True, env=env)
-    shutil.copy(project / made_file, OUT / out)
-run("terminal-svg -o log.svg -- git log --oneline --graph --color", "log.svg", "run.svg")
-run("git diff --color v0.1.0~1 | terminal-svg -o diff.svg", "diff.svg", "pipe.svg")
-subprocess.run([BIN, "-t", "./ink.toml", "--no-shadow", "--title", "", "-o", "404.svg", "--", "ls", "this-page"], cwd=project, env=env)
-shutil.copy(project / "404.svg", OUT / "404.svg")
-# Amazon's own example key, and a made-up password.
-(project / ".env").write_text("REGION=eu-west-2\nAWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://tides:low-water-7@db.example.com/harbour\n")
-made["secret"] = record("secret", 72, 7, "cat .env")
-found = tool("edit", recording="secret", redact_secrets=True, name="secret-masked")
-print(found)
-shutil.copy(library / "secret-masked.cast", KEEP / "secret-masked.cast")
-(SITE / "src/data/made.json").write_text(json.dumps(made, indent=2, ensure_ascii=False) + "\n")
+if "log" in WANT:
+    record("log", 72, 17,
+        "git log --oneline --graph --color",
+        "git log --oneline --graph --color | terminal-svg -o log.svg",
+        "du -h log.svg")
+    # An SVG keeps the options it was drawn with, so give it a path with no name in it
+    shutil.copy(SITE / "scripts/look/ink.toml", project)
+    tool("render", recording="log", output=str(OUT / "log.svg"), overwrite=True,
+         style={"theme": "./ink.toml", "no_shadow": True, "title": ""})
+    # What the front page's "in front of any command" tabs show, by running them
+    def run(line, made_file, out):
+        subprocess.run(["/bin/zsh", "-c", line], cwd=project, check=True, env=env)
+        shutil.copy(project / made_file, OUT / out)
+    run("terminal-svg -o log.svg -- git log --oneline --graph --color", "log.svg", "run.svg")
+    run("git diff --color v0.1.0~1 | terminal-svg -o diff.svg", "diff.svg", "pipe.svg")
+    subprocess.run([BIN, "-t", "./ink.toml", "--no-shadow", "--title", "", "-o", "404.svg", "--", "ls", "this-page"], cwd=project, env=env)
+    shutil.copy(project / "404.svg", OUT / "404.svg")
+
+if "samples" in WANT:
+    # The programs in samples/, all at once, each on its own in a terminal its size
+    shutil.copytree(SITE / "scripts/samples", project, dirs_exist_ok=True)
+    sizes = {"sea": (64, 17), "life": (64, 17), "tides": (66, 15), "fetch": (58, 12), "slow": (46, 10)}
+    opened = {}
+    for name, (cols, rows) in sizes.items():
+        out = tool("record_start", name=name, cols=cols, rows=rows, cwd=str(project), command=f"python3 {name}.py")
+        opened[name] = session_in(out)
+    time.sleep(16)
+    for name, session in opened.items():
+        print(tool("record_stop", session=session).splitlines()[0])
+        shutil.copy(library / f"{name}.cast", KEEP / f"{name}.cast")
+    # The same install without the waiting: what the front page races it against
+    subprocess.run([BIN, "edit", KEEP / "slow.cast", "--max-pause", "0.5", "--cut", "3.5-7", "-o", KEEP / "slow-cut.cast"], check=True)
+
+if "vim" in WANT:
+    # Somebody writing a little Python in vim, then running it
+    (home / ".vimrc").write_text(
+        "syntax on\nset nocompatible autoindent expandtab shiftwidth=4 number noshowcmd noruler laststatus=2 shortmess+=I t_ti= t_te=\n"
+        "hi LineNr ctermfg=8\nhi StatusLine cterm=NONE ctermfg=0 ctermbg=4\nset statusline=\\ %f\\ %m\nset background=dark\n")
+    (project / "hello.py").unlink(missing_ok=True)
+    calls = [["record_start", {"name": "vim", "cols": 60, "rows": 15}]]
+    out = tool("record_start", name="vim", cols=60, rows=15, cwd=str(project))
+    began = time.time()
+    for text, keys in [
+        ("vim hello.py", ["Enter"]), ("i", []),
+        ("# Say something kind", ["Enter"]), ("names = ['Ada', 'Grace', 'Linus']", ["Enter", "Enter"]),
+        ("for n, name in enumerate(names):", ["Enter"]), ("    print(f'\\033[3{n + 4}mHello, {name}!\\033[0m')", ["Escape"]),
+        (":wq", ["Enter"]), ("python3 hello.py", ["Enter"]),
+    ]:
+        # When each call was made, so the page can keep time with the recording
+        calls.append(["record_input", {"text": text, "keys": keys, "at": round(time.time() - began, 2)}])
+        tool("record_input", session=session_in(out), text=text, keys=keys)
+    calls.append(["record_stop", {"at": round(time.time() - began, 2)}])
+    print(tool("record_stop", session=session_in(out)).splitlines()[0])
+    shutil.copy(SITE / "scripts/look/ink.toml", project)
+    tool("render", recording="vim", output=str(OUT / "vim.svg"), overwrite=True,
+         style={"theme": "./ink.toml", "no_shadow": True, "title": "", "speed": 1.5})
+    calls.append(["render", {}])
+    (SITE / "src/data/made.json").write_text(json.dumps(calls, indent=2, ensure_ascii=False) + "\n")
+    shutil.copy(library / "vim.cast", KEEP / "vim.cast")
+
+if "secret" in WANT:
+    # Amazon's own example key, and a made-up password.
+    (project / ".env").write_text("REGION=eu-west-2\nAWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\nDATABASE_URL=postgres://tides:low-water-7@db.example.com/harbour\n")
+    record("secret", 72, 7, "cat .env")
+    found = tool("edit", recording="secret", redact_secrets=True, name="secret-masked")
+    print(found)
+    shutil.copy(library / "secret-masked.cast", KEEP / "secret-masked.cast")
+
 server.stdin.close(); server.wait(10)
 shutil.rmtree(work)
