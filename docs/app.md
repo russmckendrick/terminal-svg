@@ -92,6 +92,23 @@ Stop if it's doing something you don't want.
 
 ![Watching an AI assistant record a terminal](assets/app/assistant.png)
 
+## About and updates
+
+**About Terminal SVG**, in the app's menu, has the version, links, and
+updates. The app asks GitHub for a new version a few seconds after it opens,
+and once a day; turn that off there if you'd rather look yourself with *Check
+for Updates…*. The request says nothing about you or your recordings, and
+nothing is downloaded until you choose to.
+
+| Installed with | Updates with |
+|---|---|
+| Homebrew | `brew upgrade --cask terminal-svg`, which About shows and can copy |
+| the disk image | *Install update*, then *Restart* |
+
+Before it replaces itself, the app checks the download against its published
+checksum, that it's signed by the same developer as the copy you have, and
+that macOS would open it. If anything is wrong, the app you have stays.
+
 ## Keys
 
 | | |

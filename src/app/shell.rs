@@ -1,6 +1,8 @@
 //! The window, and which screen it is showing.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{StyledExt as _, WindowExt as _};
@@ -10,9 +12,10 @@ use super::editor::Editor;
 use super::follow::Follow;
 use super::library::LibraryView;
 use super::palette::{self, Palette};
-use super::preferences::PreferencesView;
+use super::preferences::{Page, PreferencesView};
 use super::recording::Recording;
 use super::settings::Services;
+use super::updates::Updates;
 use super::*;
 
 enum Screen {
@@ -35,6 +38,8 @@ struct MainWindow {
     window: Option<(AnyWindowHandle, WeakEntity<Shell>)>,
     /// Asked for while the window was still opening.
     waiting: Option<Option<PathBuf>>,
+    /// To show once it has.
+    page: Option<Page>,
 }
 
 impl Global for MainWindow {}
@@ -74,6 +79,7 @@ pub fn show(file: Option<PathBuf>, cx: &mut App) {
                 let state = cx.default_global::<MainWindow>();
                 state.window = Some((window, shell.downgrade()));
                 let file = state.waiting.take().flatten();
+                let page = state.page.take();
                 let _ = window.update(cx, |_, window, cx| {
                     let guard = shell.downgrade();
                     window.on_window_should_close(cx, move |window, cx| {
@@ -83,6 +89,9 @@ pub fn show(file: Option<PathBuf>, cx: &mut App) {
                     });
                     if let Some(file) = file {
                         shell.update(cx, |shell, cx| shell.open(&file, window, cx));
+                    }
+                    if let Some(page) = page {
+                        shell.update(cx, |shell, cx| shell.preferences(page, window, cx));
                     }
                 });
             }),
@@ -97,39 +106,71 @@ pub fn show(file: Option<PathBuf>, cx: &mut App) {
 
 /// Quit, once anything unsaved has been dealt with.
 pub fn quit(cx: &mut App) {
+    leave_app(cx, |cx| cx.quit());
+}
+
+/// Quit and open the app at `bundle`, which an update has replaced.
+pub fn restart(bundle: PathBuf, cx: &mut App) {
+    leave_app(cx, |cx| {
+        cx.set_restart_path(bundle);
+        cx.restart();
+    });
+}
+
+fn leave_app(cx: &mut App, go: impl FnOnce(&mut App) + 'static) {
     cx.defer(|cx| {
         let Some((window, shell)) = cx.default_global::<MainWindow>().window.clone() else {
-            return cx.quit();
+            return go(cx);
         };
+        // Shared, as a window that has been closed never gets to use it.
+        let go = Rc::new(Cell::new(Some(go)));
+        let later = Rc::clone(&go);
         let asked = window.update(cx, |_, window, cx| {
             window.activate_window();
             shell.update(cx, |shell, cx| {
-                shell.then_leave(window, cx, |_, _, cx| cx.quit())
+                shell.then_leave(window, cx, move |_, _, cx| {
+                    if let Some(go) = later.take() {
+                        go(cx);
+                    }
+                })
             })
         });
-        if !matches!(asked, Ok(Ok(()))) {
-            cx.quit();
+        if !matches!(asked, Ok(Ok(())))
+            && let Some(go) = go.take()
+        {
+            go(cx);
         }
     });
 }
 
-pub fn about(cx: &mut App) {
-    show(None, cx);
+/// Show the About page, and look for a new version if asked to.
+pub fn about(look: bool, cx: &mut App) {
+    if look {
+        Updates::shared(cx).update(cx, |updates, cx| updates.look(true, cx));
+    }
     cx.defer(|cx| {
-        let Some((window, _)) = cx.default_global::<MainWindow>().window.clone() else {
-            return;
-        };
-        let _ = window.update(cx, |_, window, cx| {
-            let version = format!("Version {}", env!("CARGO_PKG_VERSION"));
-            let detail = format!("{version}\nterminal-svg.dev");
-            drop(window.prompt(
-                PromptLevel::Info,
-                "Terminal SVG",
-                Some(&detail),
-                &["OK"],
-                cx,
-            ));
-        });
+        if let Some((window, shell)) = cx.default_global::<MainWindow>().window.clone() {
+            let shown = window.update(cx, |_, window, cx| {
+                window.activate_window();
+                let _ = shell.update(cx, |shell, cx| shell.preferences(Page::About, window, cx));
+            });
+            if shown.is_ok() {
+                return;
+            }
+        }
+        cx.default_global::<MainWindow>().page = Some(Page::About);
+        show(None, cx);
+    });
+}
+
+/// Say something in the window, if there is one.
+pub fn tell(message: String, cx: &mut App) {
+    cx.defer(move |cx| {
+        if let Some((window, _)) = cx.default_global::<MainWindow>().window.clone() {
+            let _ = window.update(cx, |_, window, cx| {
+                window.push_notification(Notification::info(message), cx);
+            });
+        }
     });
 }
 
@@ -215,9 +256,12 @@ impl Shell {
         });
     }
 
-    fn preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.then_leave(window, cx, |shell, window, cx| {
-            let view = cx.new(PreferencesView::new);
+    fn preferences(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        if let Screen::Preferences(view) = &self.screen {
+            return view.update(cx, |view, cx| view.turn_to(page, cx));
+        }
+        self.then_leave(window, cx, move |shell, window, cx| {
+            let view = cx.new(|cx| PreferencesView::new(page, cx));
             shell.switch(Screen::Preferences(view), "Settings", window, cx);
         });
     }
@@ -348,7 +392,7 @@ impl Render for Shell {
                 this.record(String::new(), window, cx);
             }))
             .on_action(cx.listener(|this, _: &Preferences, window, cx| {
-                this.preferences(window, cx);
+                this.preferences(Page::Settings, window, cx);
             }))
             .on_action(cx.listener(|this, _: &Close, window, cx| this.close(window, cx)))
             .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {

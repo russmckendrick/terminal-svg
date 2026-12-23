@@ -18,8 +18,9 @@ use gpui_kit::*;
 use super::palette::{MONO, Palette};
 use super::settings::Services;
 use super::shell::{Shell, complain};
+use super::updates::Updates;
 use super::widgets::*;
-use super::{Preferences, stage};
+use super::{About, Preferences, stage};
 use crate::library::Recording;
 use crate::options::RenderOptions;
 use crate::{live, png};
@@ -74,6 +75,8 @@ impl LibraryView {
                 this.record(window, cx);
             }
         });
+        cx.observe(&Updates::shared(cx), |_, _, cx| cx.notify())
+            .detach();
         // The command line and assistants add recordings too, so keep looking.
         let poll = cx.spawn(async move |this, cx| {
             loop {
@@ -397,6 +400,12 @@ impl LibraryView {
 
 impl Render for LibraryView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let update = Updates::shared(cx).read(cx).phase.waiting();
+        let settings = match update {
+            true => "About, with an update waiting",
+            false => "Settings",
+        };
+        let p = Palette::get(cx);
         let shown: Vec<_> = self
             .recordings
             .iter()
@@ -457,14 +466,33 @@ impl Render for LibraryView {
                                 window.dispatch_action(Box::new(super::Open), cx);
                             }))
                             .child(
-                                Button::new("settings")
-                                    .ghost()
-                                    .small()
-                                    .icon(IconName::Settings)
-                                    .accessibility_label("Settings")
-                                    .tooltip("Settings")
-                                    .on_click(|_, window, cx| {
-                                        window.dispatch_action(Box::new(Preferences), cx);
+                                div()
+                                    .relative()
+                                    .child(
+                                        Button::new("settings")
+                                            .ghost()
+                                            .small()
+                                            .icon(IconName::Settings)
+                                            .accessibility_label(settings)
+                                            .tooltip(settings)
+                                            .on_click(move |_, window, cx| match update {
+                                                true => cx.dispatch_action(&About),
+                                                false => {
+                                                    window
+                                                        .dispatch_action(Box::new(Preferences), cx);
+                                                }
+                                            }),
+                                    )
+                                    .when(update, |s| {
+                                        s.child(
+                                            div()
+                                                .absolute()
+                                                .top_0()
+                                                .right_0()
+                                                .size(px(8.))
+                                                .rounded_full()
+                                                .bg(p.amber),
+                                        )
                                     }),
                             ),
                     ),

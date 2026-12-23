@@ -17,6 +17,8 @@ mod recording;
 mod settings;
 mod shell;
 mod stage;
+mod update;
+mod updates;
 mod widgets;
 
 use std::path::PathBuf;
@@ -32,6 +34,7 @@ actions!(
     [
         About,
         AddMark,
+        CheckForUpdates,
         ClearSelection,
         Close,
         CopyMarkdown,
@@ -100,11 +103,13 @@ pub fn run(launch: Launch) -> Result<()> {
             .add_fonts(fonts.into_iter().map(Into::into).collect());
         cx.set_global(services);
         palette::apply(Services::get(cx).settings.appearance, cx);
+        updates::Updates::start(cx);
         bind_keys(cx);
         cx.on_action(|_: &Quit, cx| shell::quit(cx));
         cx.on_action(|_: &Hide, cx| cx.hide());
         cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
-        cx.on_action(|_: &About, cx| shell::about(cx));
+        cx.on_action(|_: &About, cx| shell::about(false, cx));
+        cx.on_action(|_: &CheckForUpdates, cx| shell::about(true, cx));
         // With a window open its own handlers come first; these open one.
         cx.on_action(|_: &ShowLibrary, cx| shell::show(None, cx));
         cx.on_action(|_: &Open, cx| shell::show(None, cx));
@@ -210,6 +215,7 @@ fn set_menus(cx: &mut App) {
             "Terminal SVG",
             vec![
                 MenuItem::action("About Terminal SVG", About),
+                MenuItem::action("Check for Updates…", CheckForUpdates),
                 MenuItem::separator(),
                 MenuItem::action("Settings…", Preferences),
                 MenuItem::separator(),

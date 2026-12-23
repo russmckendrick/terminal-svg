@@ -32,5 +32,6 @@
 - `tests/fixtures/*.ansi` are frozen; edit `scripts/make-fixtures.sh` and rerun it only when adding a fixture, then regenerate goldens.
 - `terminal-svg mcp` speaks JSON-RPC on stdout: nothing it calls may `println!`. Tool descriptions and parameter doc comments in `src/mcp/mod.rs` are what the model reads, so treat them like help text.
 - The app is one binary with three jobs. The Homebrew cask links the command to the copy inside `Terminal SVG.app`, so never make the CLI depend on being outside a bundle. The bundle identifier and `LSEnvironment` in `packaging/Info.plist` must stay as they are.
+- Release files keep their names: the app's own updates look for `Terminal-SVG-<version>-arm64.dmg` and its `.sha256` (`src/app/update.rs`), as does the cask. To see a step of an update without a release, run an `app-driver` build with `TERMINAL_SVG_DRIVER_UPDATE` set to `available`, `homebrew`, `downloading`, `ready`, `failed`, `offline`, `latest` or `translocated`.
 - The app's preview must match the export. Layout belongs in `render/` and `pipeline.rs`, shared by both; `src/app/stage.rs` only paints it.
 - `assets/fonts/*.ttf` must exist before building (build.rs bakes them in); they're vendored, don't re-download unless updating the font version.

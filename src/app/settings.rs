@@ -19,13 +19,26 @@ pub struct Look {
     pair: (String, String),
 }
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Settings {
     pub appearance: Appearance,
     /// Terminal size for new recordings.
     pub size: Option<(u16, u16)>,
+    /// Look for a new release when the app opens, and once a day.
+    pub check_for_updates: bool,
     pub looks: BTreeMap<PathBuf, Look>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            appearance: Appearance::default(),
+            size: None,
+            check_for_updates: true,
+            looks: BTreeMap::new(),
+        }
+    }
 }
 
 pub struct Services {
@@ -113,6 +126,11 @@ impl Services {
 
     pub fn recording_size(cx: &App) -> (u16, u16) {
         Self::get(cx).settings.size.unwrap_or((80, 24))
+    }
+
+    /// Where a new version is downloaded to.
+    pub fn updates_dir(&self) -> PathBuf {
+        self.data.join("updates")
     }
 
     pub fn use_library(cx: &mut App, folder: PathBuf) -> anyhow::Result<()> {

@@ -139,6 +139,8 @@ app` asks macOS to open the bundle it lives in.
   pieces, so the two can't drift apart.
 - `timeline.rs` works out commands and pauses from a recording, and maps
   recorded time to playing time.
+- `app/update.rs` finds, checks and installs a new version with tools that are
+  part of macOS, and `app/updates.rs` holds where that has got to.
 - `live.rs` is how the app follows an assistant. The MCP server keeps a small
   file beside a recording while it's being made; the app reads that and the
   recording, and asks for a stop by leaving a file of its own.

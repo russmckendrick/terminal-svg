@@ -28,7 +28,7 @@ old formula behind, unlinked; remove it with
 Download `Terminal-SVG-<version>-arm64.dmg` from the
 [releases page](https://github.com/russmckendrick/terminal-svg/releases),
 open it, and drag Terminal SVG to Applications. It's signed and notarised by
-Apple. To use the command from a terminal too, link it somewhere on your
+Apple, and [updates itself](app.md#about-and-updates). To use the command from a terminal too, link it somewhere on your
 `PATH`:
 
 ```sh
