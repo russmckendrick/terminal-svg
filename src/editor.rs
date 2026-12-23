@@ -367,35 +367,7 @@ fn handle_open(editor: &Editor, body: &str) -> Result<String> {
     state_json(editor)
 }
 
-/// Classify dropped bytes: a terminal-svg SVG (which carries its own
-/// source and options), an asciicast, or raw ANSI.
-pub fn sniff_source(
-    name: &str,
-    data: Vec<u8>,
-    ui_options: RenderOptions,
-) -> Result<EmbeddedSource> {
-    let text = String::from_utf8_lossy(&data);
-    let head = text.trim_start();
-    if head.starts_with("<?xml") || head.starts_with("<svg") {
-        return match embed::extract(&text)? {
-            Some(source) => Ok(source),
-            None => bail!(
-                "{name} has no embedded terminal-svg source (rendered with \
-                 --no-embed-source, or a foreign SVG?)"
-            ),
-        };
-    }
-    let kind = if head.starts_with('{') && cast::parse(head.as_bytes()).is_ok() {
-        SourceKind::Cast
-    } else {
-        SourceKind::Ansi
-    };
-    Ok(EmbeddedSource {
-        kind,
-        data,
-        options: ui_options,
-    })
-}
+pub use crate::document::sniff as sniff_source;
 
 fn handle_save(editor: &Editor, body: &str) -> Result<String> {
     let req: RenderRequest = serde_json::from_str(body).context("bad save request")?;

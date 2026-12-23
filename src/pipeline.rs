@@ -179,6 +179,51 @@ fn render_static(
     render::render(&screen, theme, &config)
 }
 
+/// --cols/--rows replay the recording through a different-sized
+/// terminal: the override sets the initial grid, recorded resize events
+/// still apply on top, and the emulator reflows/clips exactly as a real
+/// resize would.
+fn with_grid_override(header: &cast::Header, opts: &RenderOptions) -> cast::Header {
+    let mut h = header.clone();
+    if let Some(c) = opts.cols {
+        h.width = c;
+    }
+    if let Some(r) = opts.rows {
+        h.height = r;
+    }
+    h
+}
+
+/// One frame of a recording as a static SVG: the terminal's window as it
+/// looked `at` seconds in (the end when unset). Unlike `--at`, which
+/// renders everything scrolled past as well, this is what the animated SVG
+/// shows at that moment.
+pub fn render_frame(
+    header: &cast::Header,
+    events: &[cast::Event],
+    opts: &RenderOptions,
+    at: Option<f64>,
+) -> Result<String> {
+    let header = with_grid_override(header, opts);
+    let mut terminal = term::Interpreter::new(header.width, header.height);
+    let mut all = String::new();
+    for event in events {
+        if at.is_none_or(|at| event.time <= at) {
+            match &event.data {
+                cast::EventData::Output(data) => terminal.feed(data),
+                cast::EventData::Resize { cols, rows } => terminal.resize(*cols, *rows),
+                cast::EventData::Other { .. } => {}
+            }
+        }
+        if let cast::EventData::Output(data) = &event.data {
+            all.push_str(data);
+        }
+    }
+    let title = resolve_title(opts, [header.title.clone(), best_osc_title(&all)]);
+    let theme = load_theme(opts.theme(), header.theme.as_ref())?;
+    render_static(terminal.snapshot(), title, &theme, opts)
+}
+
 /// Render an asciicast to an animated SVG (or a static screen with
 /// --static / --at).
 fn render_cast(
@@ -186,21 +231,7 @@ fn render_cast(
     events: &[cast::Event],
     opts: &RenderOptions,
 ) -> Result<String> {
-    // --cols/--rows replay the recording through a different-sized
-    // terminal: the override sets the initial grid, recorded resize
-    // events still apply on top, and the emulator reflows/clips exactly
-    // as a real resize would.
-    let header = {
-        let mut h = header.clone();
-        if let Some(c) = opts.cols {
-            h.width = c;
-        }
-        if let Some(r) = opts.rows {
-            h.height = r;
-        }
-        h
-    };
-    let header = &header;
+    let header = &with_grid_override(header, opts);
 
     if let Some(from) = opts.from
         && from < 0.0
@@ -243,32 +274,13 @@ fn render_cast(
         );
     }
 
-    let osc_title = {
-        let mut all = String::new();
-        for event in events {
-            if let cast::EventData::Output(data) = &event.data {
-                all.push_str(data);
-            }
-        }
-        best_osc_title(&all)
-    };
-    let title = resolve_title(opts, [header.title.clone(), osc_title]);
-
-    let anim_opts = anim::AnimOptions {
-        idle_time_limit: opts.idle_time_limit,
-        speed: opts.speed(),
-        from: opts.from,
-        to: opts.to,
-    };
-    let mut animation = anim::build_frames(header, events, &anim_opts);
+    let title = cast_title(header, events, opts);
+    let mut animation = anim::build_frames(header, events, &anim_options(opts));
 
     let (font_family, font_faces) = if opts.no_font_embed {
         (referenced_family(opts), None)
     } else {
-        let covered = font::subset::coverage(font::assets::regular())?;
-        for frame in &mut animation.frames {
-            frame.screen.split_uncovered(&covered);
-        }
+        isolate_uncovered(&mut animation)?;
         let faces = embedded_faces(animation.frames.iter().map(|f| &f.screen))?;
         (font::EMBEDDED_FONT_STACK.to_string(), faces)
     };
@@ -283,6 +295,81 @@ fn render_cast(
         let theme = load_theme(opts.theme(), header.theme.as_ref())?;
         render::render_animated(&animation, &theme, &config, !opts.no_loop)
     }
+}
+
+fn cast_title(
+    header: &cast::Header,
+    events: &[cast::Event],
+    opts: &RenderOptions,
+) -> Option<String> {
+    let mut all = String::new();
+    for event in events {
+        if let cast::EventData::Output(data) = &event.data {
+            all.push_str(data);
+        }
+    }
+    resolve_title(opts, [header.title.clone(), best_osc_title(&all)])
+}
+
+/// The timing half of the options.
+pub fn anim_options(opts: &RenderOptions) -> anim::AnimOptions {
+    anim::AnimOptions {
+        idle_time_limit: opts.idle_time_limit,
+        speed: opts.speed(),
+        from: opts.from,
+        to: opts.to,
+    }
+}
+
+fn isolate_uncovered(animation: &mut anim::Animation) -> Result<()> {
+    let covered = font::subset::coverage(font::assets::regular())?;
+    for frame in &mut animation.frames {
+        frame.screen.split_uncovered(&covered);
+    }
+    Ok(())
+}
+
+/// What `render_svg` would draw, before it becomes a document: for a
+/// native preview, which paints the same frames itself. Stills and raw
+/// ANSI are a single frame. One theme only; of a dual pair, the dark one.
+pub struct Preview {
+    pub theme: theme::Theme,
+    pub config: render::RenderConfig,
+    pub animation: anim::Animation,
+}
+
+pub fn preview(input: &SourceInput<'_>, opts: &RenderOptions) -> Result<Preview> {
+    let theme_name = opts
+        .dual_themes()
+        .map_or(opts.theme(), |(_, dark)| dark)
+        .to_string();
+    let (theme, title, mut animation) = match input {
+        SourceInput::Cast { header, events } => {
+            let header = &with_grid_override(header, opts);
+            (
+                load_theme(&theme_name, header.theme.as_ref())?,
+                cast_title(header, events, opts),
+                anim::build_frames(header, events, &anim_options(opts)),
+            )
+        }
+        SourceInput::Ansi { bytes } => {
+            let screen = term::interpret(bytes, opts.cols(), opts.rows());
+            let text = String::from_utf8_lossy(bytes);
+            (
+                load_theme(&theme_name, None)?,
+                resolve_title(opts, [best_osc_title(&text), opts.title_fallback.clone()]),
+                anim::Animation::still(screen),
+            )
+        }
+    };
+    isolate_uncovered(&mut animation)?;
+    let mut config = render_config(opts, title, font::EMBEDDED_FONT_STACK.to_string(), None);
+    config.cursor = opts.cursor();
+    Ok(Preview {
+        theme,
+        config,
+        animation,
+    })
 }
 
 fn referenced_family(opts: &RenderOptions) -> String {

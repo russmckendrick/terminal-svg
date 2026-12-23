@@ -1,0 +1,298 @@
+---
+// A recording made through the MCP server, and the calls that made it, in
+// time with each other.
+import made from "../../data/made.json";
+import Code from "../Code.astro";
+import Film from "../Film.astro";
+import Shot from "../Shot.astro";
+import Tabs from "../Tabs.astro";
+
+import { output } from "../../lib/output";
+import { assistants } from "../../site";
+
+const SPEED = 1.5; // what record.py asked render for
+const { length } = output("vim");
+type Args = {
+  text?: string;
+  keys?: string[];
+  cols?: number;
+  rows?: number;
+  at?: number;
+};
+const steps = (made as unknown as [string, Args][]).map(([call, a]) => ({
+  call,
+  at:
+    call === "record_start"
+      ? 0
+      : call === "render"
+        ? length - 0.4
+        : (a.at ?? 0) / SPEED,
+  says:
+    call === "record_start"
+      ? `a terminal, ${a.cols} by ${a.rows}`
+      : call === "render"
+        ? "draws the picture"
+        : call === "record_stop"
+          ? "saves the recording"
+          : a.text!.trim(),
+  keys: a.keys ?? [],
+}));
+---
+
+<section class="ai night" id="ai" data-tone="night">
+  <h2 data-reveal>Record with AI</h2>
+  <p class="lead" data-reveal style="--r:1">
+    terminal-svg includes an MCP server. An AI assistant that supports MCP can
+    open a terminal, type in it and save the picture.
+  </p>
+  <div class="made" data-made data-reveal style="--r:2">
+    <div class="ask">
+      <p class="you">
+        Write a small Python program in vim, run it, and record the whole thing.
+      </p>
+      <div class="steps">
+        <ol>
+          {
+            steps.map((s) => (
+              <li data-at={s.at.toFixed(2)}>
+                <>
+                  <b>{s.call}</b>
+                  <span>
+                    {s.says}
+                    {s.keys.map((k) => (
+                      <kbd>{k}</kbd>
+                    ))}
+                  </span>
+                </>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+    <div class="screen">
+      <Film
+        name="vim"
+        still="vim-still"
+        alt="vim opens, a short Python program is typed with its syntax coloured, and running it says hello to Ada, Grace and Linus in three colours."
+      />
+    </div>
+  </div>
+  <p class="small" data-reveal>
+    These are the MCP calls that made this recording.
+  </p>
+  <div class="set" id="ai-setup" data-reveal>
+    <h3>Add it to your assistant</h3>
+    <Tabs
+      name="assistant"
+      label="Assistants"
+      items={assistants.map((w) => ({ id: w.id, label: w.name }))}
+    />
+    {
+      assistants.map((w, i) => (
+        <div
+          role="tabpanel"
+          id={`assistant-${w.id}`}
+          aria-labelledby={`assistant-${w.id}-tab`}
+          hidden={i > 0}
+        >
+          <Code title={w.note} lines={w.lines} prompt={w.prompt} />
+          {w.prompt === "" && (
+            <p class="small">
+              If the file already has other servers, add only the terminal-svg
+              part. Desktop apps need the full path to the command, which{" "}
+              <code>which terminal-svg</code> prints. Restart the app
+              afterwards.
+            </p>
+          )}
+        </div>
+      ))
+    }
+    <p class="small">
+      Any assistant that can start a local MCP server will work. The command is{
+        " "
+      }
+      <code>terminal-svg mcp</code>. <a href="/docs/mcp/">Read the guide</a>
+    </p>
+  </div>
+  <Shot name="assistant" within>
+    <h3 slot="before">Watch or stop an assistant’s recording</h3>
+    <p class="lead" slot="before">
+      The Mac app shows each step while an assistant records, and has a Stop
+      button. The commands really run on your computer, so set your assistant to
+      ask before it runs one.
+    </p>
+  </Shot>
+</section>
+<script>
+  import { clock, near } from "../../scripts/film";
+  import { clamp, moving } from "../../scripts/page";
+  const root = document.querySelector<HTMLElement>("[data-made]")!;
+  const steps = [...root.querySelectorAll<HTMLElement>("li")];
+  const film = await near(root.querySelector<HTMLElement>("[data-film]")!);
+  if (film) {
+    let t = 0;
+    let was = -1;
+    const list = root.querySelector("ol")!;
+    root.classList.add("live");
+    clock(root, (passed) => {
+      t = !moving()
+        ? film.length - 0.1
+        : t > film.length + 1.5
+          ? 0
+          : t + passed;
+      film.seek(t);
+      const at = steps.findLastIndex((s) => Number(s.dataset.at) <= t);
+      if (at === was) return;
+      was = at;
+      // Wind the list on, so the step being taken stays in the middle of it
+      const { offsetTop: top, offsetHeight: tall } = steps[at];
+      const spare = list.offsetHeight - list.parentElement!.clientHeight;
+      const up = top + tall / 2 - list.parentElement!.clientHeight / 2;
+      list.style.transform = `translateY(${-clamp(up, 0, Math.max(0, spare))}px)`;
+      steps.forEach((s, i) => {
+        s.classList.toggle("done", i < at);
+        s.classList.toggle("now", i === at);
+      });
+    });
+  }
+</script>
+<style>
+  .ai {
+    padding: clamp(84px, 14vh, 160px) var(--edge);
+    background: var(--stage);
+    color: var(--ink);
+    text-align: center;
+  }
+  .made {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    gap: clamp(24px, 4vw, 60px);
+    align-items: center;
+    max-width: 1240px;
+    margin: clamp(40px, 7vh, 76px) auto 30px;
+    text-align: left;
+  }
+  .you {
+    padding: 16px 20px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--field);
+    font-size: 19px;
+    line-height: 1.4;
+  }
+  .steps {
+    margin-top: 22px;
+    padding: 4px 0 0 5px;
+  }
+  :global(html[data-motion="on"]) .live .steps {
+    height: clamp(250px, 24vw, 330px);
+    overflow: hidden;
+    mask-image: linear-gradient(
+      transparent,
+      #000 34px calc(100% - 60px),
+      transparent
+    );
+  }
+  ol {
+    position: relative;
+    transition: transform 0.6s var(--smooth);
+    font: 14px/1.45 var(--mono);
+    letter-spacing: 0;
+  }
+  li {
+    position: relative;
+    padding: 0 0 11px 26px;
+    transition: opacity 0.3s;
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 11px;
+    height: 11px;
+    border-radius: 3.5px;
+    background: var(--ink);
+    transition:
+      background 0.2s,
+      box-shadow 0.3s;
+  }
+  li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 16px;
+    bottom: -5px;
+    width: 1px;
+    background: var(--line);
+  }
+  .live li {
+    opacity: 0.62;
+  }
+  .live .done {
+    opacity: 0.86;
+  }
+  .live .now {
+    opacity: 1;
+  }
+  .live .now::before {
+    background: #ee6a52;
+    box-shadow: 0 0 0 5px rgb(238 106 82 / 0.26);
+  }
+  li b {
+    display: block;
+    font-weight: 600;
+  }
+  li span {
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .now span {
+    color: #f1c46f;
+  }
+  kbd {
+    margin-left: 7px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--field);
+    font-size: 12px;
+    color: var(--soft);
+  }
+  .screen {
+    overflow: hidden;
+    border-radius: clamp(6px, 1.2vw, 15px);
+    background: var(--terminal);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 0 120px -20px rgb(141 176 201 / 0.3);
+  }
+  .set {
+    max-width: 860px;
+    margin: 0 auto;
+  }
+  .set h3 {
+    margin-bottom: 30px;
+  }
+  [role="tabpanel"] {
+    margin-top: 26px;
+  }
+  .set .small {
+    margin-top: 18px;
+  }
+  h3 {
+    margin-top: clamp(80px, 13vh, 150px);
+    font-size: clamp(28px, 3.8vw, 50px);
+    letter-spacing: -0.045em;
+  }
+  h3 ~ .lead {
+    margin-bottom: clamp(36px, 6vh, 60px);
+  }
+  @media (max-width: 860px) {
+    .made {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .screen {
+      order: -1;
+    }
+  }
+</style>

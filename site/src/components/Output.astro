@@ -1,0 +1,44 @@
+---
+// A picture terminal-svg made. One that moves comes with a still, which is
+// what is shown when motion is off.
+import { output } from "../lib/output";
+interface Props {
+  name: string;
+  folder?: string;
+  alt: string;
+  still?: string;
+  eager?: boolean;
+  class?: string;
+}
+const { name, folder, alt, still, eager, class: extra } = Astro.props;
+const image = (n: string, f?: string) => {
+  const { url, width, height } = output(n, f);
+  return { src: url, width, height };
+};
+const loading = eager ? "eager" : "lazy";
+---
+
+<img
+  class:list={["out", extra, { moves: still }]}
+  {...image(name, folder)}
+  alt={alt}
+  loading={loading}
+  decoding="async"
+/>
+{
+  still && (
+    <img
+      class:list={["out still", extra]}
+      {...image(still)}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+    />
+  )
+}
+<style>
+  .out {
+    width: 100%;
+    height: auto;
+  }
+</style>

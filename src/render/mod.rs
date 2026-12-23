@@ -1,6 +1,7 @@
 pub mod anim;
 pub mod chrome;
 pub mod metrics;
+pub mod shapes;
 pub mod svg;
 pub mod text;
 

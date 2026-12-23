@@ -1,12 +1,47 @@
 use std::io::Read;
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 
+/// What a finished command left behind.
+pub struct Finished {
+    pub bytes: Vec<u8>,
+    /// None when it was stopped at the timeout.
+    pub exit_code: Option<u32>,
+}
+
 /// Run a command in a pseudo-terminal so it detects a TTY and emits full
-/// color/interactive output, and capture everything it writes.
+/// color/interactive output, and capture everything it writes. Problems
+/// are reported on stderr; whatever was printed is still worth rendering.
 pub fn run(command: &[String], cols: u16, rows: u16, timeout: Option<u64>) -> Result<Vec<u8>> {
+    let done = run_in(command, None, cols, rows, timeout)?;
+    match done.exit_code {
+        None => eprintln!(
+            "warning: command timed out after {}s; rendering output captured so far",
+            timeout.unwrap_or_default()
+        ),
+        Some(0) => {}
+        Some(code) => {
+            eprintln!("warning: command exited with code {code}; rendering its output anyway")
+        }
+    }
+    if done.bytes.is_empty() {
+        bail!("command produced no output");
+    }
+    Ok(done.bytes)
+}
+
+/// The quiet version: runs in `cwd` (the current directory when unset) and
+/// leaves judging the result to the caller.
+pub fn run_in(
+    command: &[String],
+    cwd: Option<&Path>,
+    cols: u16,
+    rows: u16,
+    timeout: Option<u64>,
+) -> Result<Finished> {
     let (program, args) = command.split_first().context("empty command")?;
 
     let pty = native_pty_system();
@@ -23,8 +58,13 @@ pub fn run(command: &[String], cols: u16, rows: u16, timeout: Option<u64>) -> Re
     cmd.args(args);
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
-    if let Ok(cwd) = std::env::current_dir() {
-        cmd.cwd(cwd);
+    match cwd {
+        Some(dir) => cmd.cwd(dir),
+        None => {
+            if let Ok(dir) = std::env::current_dir() {
+                cmd.cwd(dir);
+            }
+        }
     }
 
     let mut child = pair
@@ -68,18 +108,8 @@ pub fn run(command: &[String], cols: u16, rows: u16, timeout: Option<u64>) -> Re
         .join()
         .map_err(|_| anyhow::anyhow!("pty reader thread panicked"))?;
 
-    match status {
-        None => eprintln!(
-            "warning: command timed out after {}s; rendering output captured so far",
-            timeout.unwrap_or_default()
-        ),
-        Some(s) if !s.success() => {
-            eprintln!("warning: command exited with {s}; rendering its output anyway")
-        }
-        Some(_) => {}
-    }
-    if bytes.is_empty() {
-        bail!("command produced no output");
-    }
-    Ok(bytes)
+    Ok(Finished {
+        bytes,
+        exit_code: status.map(|s| s.exit_code()),
+    })
 }

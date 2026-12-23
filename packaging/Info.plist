@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    The Info.plist of Terminal SVG.app. scripts/bundle.sh copies it into the bundle and
+    writes the version from Cargo.toml over the two version keys.
+
+    The bundle identifier must not change once the app is in use: macOS keeps the
+    permissions a person has granted under it.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Terminal SVG</string>
+    <key>CFBundleExecutable</key>
+    <string>terminal-svg</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.terminal-svg.TerminalSVG</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Terminal SVG</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>0.0.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.developer-tools</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <!-- The program is also the terminal-svg command. This is how it knows that it was
+         opened from Finder, the Dock or `open`, and not typed in a terminal. -->
+    <key>LSEnvironment</key>
+    <dict>
+        <key>TERMINAL_SVG_LAUNCH</key>
+        <string>app</string>
+    </dict>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Russ McKendrick. Released under the MIT licence.</string>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <!-- macOS asks on the app's behalf for whatever a recorded command reaches for. -->
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>A command you are recording, or a file you are opening or saving, is in your Desktop folder.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>A command you are recording, or a file you are opening or saving, is in your Documents folder.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>A command you are recording, or a file you are opening or saving, is in your Downloads folder.</string>
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>A command you are recording, or a file you are opening or saving, is on a network volume.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>A command you are recording, or a file you are opening or saving, is on a removable volume.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>A command you are recording wants to reach a device on your network.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>A command you are recording wants to control another app.</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Terminal recording</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Default</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>org.asciinema.cast</string>
+            </array>
+        </dict>
+        <!-- Offered in Open With, and never the app that opens SVGs by itself. -->
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Terminal SVG image</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.svg-image</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.asciinema.cast</string>
+            <key>UTTypeDescription</key>
+            <string>Terminal recording</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.utf8-plain-text</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>cast</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>

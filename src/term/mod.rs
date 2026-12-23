@@ -61,6 +61,62 @@ impl Interpreter {
         Self { vt }
     }
 
+    /// Like `new`, but keeping recent scrollback — for a live session whose
+    /// text is searched, not just drawn.
+    pub fn with_scrollback(cols: usize, rows: usize, limit: usize) -> Self {
+        let vt = avt::Vt::builder()
+            .size(cols, rows)
+            .scrollback_limit(limit)
+            .build();
+        Self { vt }
+    }
+
+    /// The visible screen as plain text, trailing blank rows dropped.
+    pub fn screen_text(&self) -> String {
+        let rows: Vec<String> = self
+            .vt
+            .view()
+            .map(|line| line.text().trim_end().to_string())
+            .collect();
+        let used = rows
+            .iter()
+            .rposition(|r| !r.is_empty())
+            .map_or(0, |i| i + 1);
+        rows[..used].join("\n")
+    }
+
+    /// Part of one visible row, from column `from` up to `to`.
+    pub fn row_text(&self, row: usize, from: usize, to: usize) -> String {
+        let Some(line) = self.vt.view().nth(row) else {
+            return String::new();
+        };
+        let mut col = 0;
+        let mut text = String::new();
+        for cell in line.cells() {
+            if cell.width() > 0 && (from..to).contains(&col) {
+                text.push(cell.char());
+            }
+            col += cell.width() as usize;
+        }
+        text
+    }
+
+    /// Scrollback plus screen as logical lines (soft wraps joined).
+    pub fn all_text(&self) -> Vec<String> {
+        self.vt.text()
+    }
+
+    /// Cursor grid position even when the program has hidden the cursor.
+    pub fn cursor_position(&self) -> (usize, usize) {
+        let cursor = self.vt.cursor();
+        (cursor.col, cursor.row)
+    }
+
+    /// Whether arrow keys must be sent in application mode (`ESC O A`).
+    pub fn application_cursor_keys(&self) -> bool {
+        self.vt.cursor_key_app_mode()
+    }
+
     /// Feed raw recorded output. Unlike `interpret`, newlines are not
     /// normalized: asciicast data came off a PTY, where ONLCR already
     /// produced `\r\n`.

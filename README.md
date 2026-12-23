@@ -1,13 +1,13 @@
-<p align="center">
-  <img src="docs/assets/logo-mark.svg" width="96" alt="terminal-svg — a prompt chevron and blinking cursor in a macOS app icon">
-</p>
 <h1 align="center">
-  <img src="docs/assets/logo.svg" width="290" alt="terminal-svg">
+  <img src="docs/assets/logo-lockup-animated.svg" width="420" alt="terminal-svg">
 </h1>
 
-<p align="center">Pixel-perfect SVG screenshots of terminal output, from a single self-contained binary.</p>
+<p align="center">Record a terminal and turn it into an animated SVG. A Mac app, a command, and an MCP server in one.</p>
 
-<p align="center"><sub>The wordmark isn't a GIF — it's terminal-svg output, replayed from <a href="docs/assets/logo.cast">logo.cast</a> with the font subset embedded.</sub></p>
+<p align="center">
+  <a href="https://terminal-svg.dev"><img src="docs/assets/banner.svg" width="100%" alt="The words Record your terminal, drawn in a terminal with a red sun behind them and water below"></a><br>
+  <sub>A Python program drew this in a terminal, and terminal-svg saved it. <a href="https://terminal-svg.dev">See it move</a>.</sub>
+</p>
 
 ![terminal-svg rendering a starship prompt and cargo build output](docs/assets/hero.svg)
 
@@ -35,6 +35,30 @@ every machine that doesn't have the font). terminal-svg does neither:
   so they're emitted as their own explicitly-positioned text runs and render
   through the viewer's native emoji font without knocking later columns out
   of alignment.
+
+## The Mac app
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/editor-dark.png"><img src="docs/assets/app/editor.png" alt="The Terminal SVG app with a recording open: the preview, its timeline, and the style controls"></picture>
+
+Record a shell or a full-screen program, cut out the fumbles on a timeline,
+pick a theme and a window, mask anything that looks like a password, and
+export an animated SVG, a still, or a PNG. The preview matches the file you
+get. It needs macOS 15 or later on Apple silicon:
+
+```sh
+brew install --cask russmckendrick/tap/terminal-svg
+```
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/recording-dark.png"><img src="docs/assets/app/recording.png" alt="Recording vim in the app"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/library-dark.png"><img src="docs/assets/app/library.png" alt="The library, with recordings made by you and by an AI assistant"></picture> |
+| Record a shell or a full-screen program | Everything you've recorded, in one place |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/export-dark.png"><img src="docs/assets/app/export.png" alt="The export sheet with a light and dark SVG chosen"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/assistant-dark.png"><img src="docs/assets/app/assistant.png" alt="Watching an AI assistant record a terminal, live"></picture> |
+| Export an SVG that follows the reader's light or dark mode | Watch an AI assistant record, and stop it |
+
+That installs the app and the `terminal-svg` command. The
+[app guide](docs/app.md) covers the rest; everything below works from the
+command line, on macOS, Linux and Windows.
 
 ## Usage
 
@@ -114,25 +138,70 @@ terminal-svg edit demo.cast \
 ```
 
 Matches are masked with `*` per character so layout and timing are
-untouched. (A secret interleaved with cursor-movement escapes can still
-evade a regex — eyeball the result.)
+untouched. (Text drawn out of order with cursor movement can still evade a
+regex — eyeball the result.)
 
-## The visual editor
+## Editing by eye
 
-`terminal-svg editor` opens a recording — or any terminal-svg SVG — in
-your browser with a live preview of every render option: themes, chrome,
-layout, timing, trims. It's the same renderer serving on 127.0.0.1, so
-the preview is exactly what `Save` writes. The timeline panel edits the
-recording itself — fix a typo in the output, retime or delete events,
-resize the grid after the fact — and the saved SVG embeds the edited
-cast, so `extract` gets your fixes back. The preview zooms and pans,
-and columns/rows can override a recording's size non-destructively.
+On a Mac with the app, `terminal-svg app demo.cast` opens a recording in it.
+Everywhere else, `terminal-svg editor` opens an editor in your browser, with a
+live preview of every option and a table of the recording's events. Both take
+a recording, an ANSI dump, or any SVG terminal-svg made, and both save the
+edited recording inside the SVG.
 
 ```sh
-terminal-svg editor demo.cast          # opens the browser
+terminal-svg app demo.cast             # the Mac app
+terminal-svg editor demo.cast          # the browser editor
 terminal-svg editor demo.svg -o v2.svg # re-edit a shipped SVG
-terminal-svg editor --port 7391 --no-open
 ```
+
+## Let an AI assistant record it
+
+`terminal-svg mcp` gives an AI assistant a terminal it can record. Ask for a
+demo and it types the commands, waits for each one, renders the result, and
+checks a preview before handing it over.
+
+![vim opens, a short Python program is typed, and running it says hello to three people](docs/assets/mcp-demo.svg)
+
+*Recorded through the MCP server: every key here was typed by a tool call.*
+
+Add it to your assistant:
+
+```sh
+# Claude Code
+claude mcp add --scope user terminal-svg -- terminal-svg mcp
+
+# Codex
+codex mcp add terminal-svg -- terminal-svg mcp
+
+# Gemini CLI
+gemini mcp add --scope user terminal-svg terminal-svg mcp
+
+# VS Code
+code --add-mcp '{"name":"terminal-svg","command":"terminal-svg","args":["mcp"]}'
+```
+
+For Cursor, add this to `~/.cursor/mcp.json`. For Claude Desktop, add it to
+[`claude_desktop_config.json`](docs/mcp.md#claude-desktop). Use the path that
+`which terminal-svg` prints, and restart the app afterwards.
+
+```json
+{
+  "mcpServers": {
+    "terminal-svg": {
+      "command": "/opt/homebrew/bin/terminal-svg",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Then: *"Record a demo of our install steps and put it in the README."* Other
+clients, the tools, and what to know about safety are in the
+[MCP guide](docs/mcp.md). With the Mac app open you can watch it happen, and
+stop it.
+
+## Recordings are asciicasts
 
 Recordings are standard [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/)
 files — `asciinema play demo.cast` works, and existing asciinema recordings
@@ -154,7 +223,8 @@ the [CLI reference](docs/usage.md).
 
 | Flag | Default | |
 |---|---|---|
-| `-o, --output` | `terminal.svg` | `-` writes to stdout |
+| `-o, --output` | `terminal.svg` | a `.png` name writes a PNG still; `-` writes to stdout |
+| `--scale` | 2 | pixels per SVG unit when writing a PNG |
 | `-t, --theme` | `dracula` | built-in name, path to a `.toml`, or `auto` (asciicast v3's embedded palette) |
 | `--theme-light` / `--theme-dark` | | dual-theme SVG switched by `prefers-color-scheme`, static or animated |
 | `--chrome` | `macos` | window style: `macos`, `windows`, `ubuntu`, `none` |
@@ -224,15 +294,18 @@ terminal-svg -t my-theme.toml -- htop
 
 ## Installing
 
-It's a single self-contained binary — no runtime dependencies. The full
+There's nothing else to install: no runtime dependencies, fonts included. The full
 walkthrough (checksums, PATH setup, ARM builds) is in the
 [installation guide](docs/install.md); the short version:
 
 **Homebrew** (macOS and Linux):
 
 ```sh
-brew install russmckendrick/tap/terminal-svg
+brew install --cask russmckendrick/tap/terminal-svg
 ```
+
+On an Apple silicon Mac that's the app with the command inside it. On an Intel
+Mac or Linux it's the command alone.
 
 **Prebuilt binaries** — every [release](https://github.com/russmckendrick/terminal-svg/releases)
 ships binaries with stable names, so `releases/latest/download/` always
@@ -255,7 +328,7 @@ rename it `terminal-svg.exe`, and put it somewhere on your `PATH` —
 Every binary has a `.sha256` next to it on the release page if you want to
 [verify the download](docs/install.md#verifying-checksums).
 
-**From source** (Rust 1.85+):
+**From source** (Rust 1.88+, or 1.100+ for the Mac app):
 
 ```sh
 cargo install --git https://github.com/russmckendrick/terminal-svg
@@ -264,7 +337,8 @@ cargo install --git https://github.com/russmckendrick/terminal-svg
 ## Building
 
 ```sh
-cargo build --release
+cargo build --release           # the command, the browser editor and the MCP server
+./scripts/bundle.sh             # Terminal SVG.app, for this Mac (Apple silicon)
 ```
 
 The JetBrainsMono Nerd Font Mono faces in [assets/fonts/](assets/fonts/)
@@ -305,7 +379,9 @@ renderer-compatibility rules that keep columns aligned everywhere) is in
 
 - [Installation guide](docs/install.md) — Homebrew, release binaries for
   macOS/Linux/Windows, checksum verification, building from source
+- [The Mac app](docs/app.md) — recording, editing and exporting
 - [CLI reference](docs/usage.md) — every flag, all subcommands, and recipes
+- [MCP guide](docs/mcp.md) — recording with an AI assistant
 - [Themes](docs/themes.md) — the built-ins and the custom TOML format
 - [Architecture](docs/architecture.md) — the full pipeline walkthrough
 - [Scripts](scripts/README.md) — the development helpers in [scripts/](scripts/)

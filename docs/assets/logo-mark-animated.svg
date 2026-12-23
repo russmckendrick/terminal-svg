@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="played" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#463f36"/><stop offset="1" stop-color="#211e1a"/></linearGradient>
+    <linearGradient id="next" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="64"><stop offset="0" stop-color="#28241f"/><stop offset="1" stop-color="#100f0d"/></linearGradient>
+    <clipPath id="box"><rect width="64" height="64" rx="14.4"/></clipPath>
+  </defs>
+  <style>
+    .play { animation: play 5s infinite }
+    @keyframes play {
+      0%, 4% { transform: translateX(-54px); animation-timing-function: cubic-bezier(.3, 0, .2, 1) }
+      26%, 88% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .3, 1) }
+      97%, 100% { transform: translateX(-54px) }
+    }
+    @media (prefers-reduced-motion: reduce) { .play { animation: none } }
+  </style>
+  <g clip-path="url(#box)">
+    <path d="M0 0h64v64H0z" fill="url(#played)"/>
+    <path d="M14 20.5 25.5 32 14 43.5" fill="none" stroke="#fffdf8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="play"><path d="M42 0h150v64H42z" fill="url(#next)"/><path d="M33 0h18v9.6a3 3 0 0 1-.9 2.1L44 17.8V64h-4V17.8l-6.1-6.1a3 3 0 0 1-.9-2.1z" fill="#f0583e"/></g>
+  </g>
+  <rect x=".5" y=".5" width="63" height="63" rx="13.9" fill="none" stroke="#fff" stroke-opacity=".11"/>
+</svg>

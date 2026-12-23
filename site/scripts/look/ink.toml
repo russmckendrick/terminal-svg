@@ -1,0 +1,27 @@
+# The site's own terminal theme: the ink, paper, red and amber of the pages.
+name = "ink"
+
+[colors]
+foreground = "#f3eee4"
+background = "#1e1c18"
+
+black = "#3a362f"
+red = "#ee6a52"
+green = "#a9c178"
+yellow = "#f1c46f"
+blue = "#8db0c9"
+magenta = "#d79ab4"
+cyan = "#8fc4b7"
+white = "#f3eee4"
+
+bright_black = "#958d80"
+bright_red = "#ff8a72"
+bright_green = "#c0d791"
+bright_yellow = "#ffd88d"
+bright_blue = "#a9cbe3"
+bright_magenta = "#ecb3cb"
+bright_cyan = "#a9dccf"
+bright_white = "#fffdf8"
+
+[chrome]
+title_fg = "#a39b8e"

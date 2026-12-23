@@ -289,12 +289,23 @@ impl<W: Write> CastWriter<W> {
         self.event(elapsed, "r", &format!("{cols}x{rows}"))
     }
 
+    pub fn mark(&mut self, elapsed: f64, label: &str) -> Result<()> {
+        self.event(elapsed, "m", label)
+    }
+
     fn event(&mut self, elapsed: f64, code: &str, data: &str) -> Result<()> {
         writeln!(
             self.out,
             "[{elapsed:.6}, \"{code}\", {}]",
             serde_json::to_string(data)?
         )?;
+        Ok(())
+    }
+
+    /// Push buffered events to disk now, so the file can be followed while
+    /// it is being recorded and nothing is lost if the process is killed.
+    pub fn flush(&mut self) -> Result<()> {
+        self.out.flush()?;
         Ok(())
     }
 

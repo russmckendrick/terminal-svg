@@ -1,0 +1,158 @@
+---
+// The same install twice, started together: as it was recorded, and after
+// `terminal-svg edit` took the waiting out.
+import Film from "../Film.astro";
+import Shot from "../Shot.astro";
+import { output } from "../../lib/output";
+const [slow, quick] = [output("slow"), output("slow-cut")];
+const lanes = [
+  {
+    name: "slow",
+    label: "As recorded",
+    length: slow.length,
+    alt: "An install that waits between every step.",
+  },
+  {
+    name: "slow-cut",
+    label: "Pauses shortened",
+    length: quick.length,
+    alt: "The same install, over in a third of the time.",
+  },
+];
+---
+
+<section class="part">
+  <div class="head">
+    <h2 data-reveal>Edit the recording</h2>
+    <p class="lead" data-reveal style="--r:1">
+      Delete part of the timeline, or shorten every long pause at once. This is
+      one install, before and after its pauses were shortened.
+    </p>
+  </div>
+  <div
+    class="race"
+    data-race
+    data-longest={slow.length}
+    data-reveal
+    style="--r:2"
+  >
+    {
+      lanes.map((l) => (
+        <div class="lane" data-lane style={`--share:${l.length / slow.length}`}>
+          <p>
+            <>
+              <b>{l.label}</b>
+              <span>
+                <span data-clock>{l.length.toFixed(1)}</span> s
+              </span>
+            </>
+          </p>
+          <Film name={l.name} still={`${l.name}-still`} alt={l.alt} />
+          <div class="bar">
+            <i />
+          </div>
+        </div>
+      ))
+    }
+  </div>
+  <div class="show" data-rise><Shot name="editor" /></div>
+</section>
+<script>
+  import { clock, near } from "../../scripts/film";
+  import { moving } from "../../scripts/page";
+  const race = document.querySelector<HTMLElement>("[data-race]")!;
+  const longest = Number(race.dataset.longest);
+  const lanes = await Promise.all(
+    [...race.querySelectorAll<HTMLElement>("[data-lane]")].map(async (el) => ({
+      el,
+      said: el.querySelector("[data-clock]")!,
+      film: await near(el.querySelector<HTMLElement>("[data-film]")!),
+    })),
+  );
+  let t = 0;
+  clock(race, (passed) => {
+    if (!moving()) t = longest;
+    else t = t > longest + 1.2 ? 0 : t + passed;
+    for (const { el, film, said } of lanes) {
+      if (!film) continue;
+      const now = Math.min(t, film.length);
+      film.seek(now);
+      said.textContent = now.toFixed(1);
+      el.style.setProperty("--done", String(now / film.length));
+      el.classList.toggle("over", now >= film.length);
+    }
+  });
+</script>
+<style>
+  .race {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(18px, 3vw, 40px);
+    max-width: 1240px;
+    margin: clamp(40px, 7vh, 76px) auto 0;
+    text-align: left;
+  }
+  .lane {
+    min-width: 0;
+  }
+  .lane p {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .lane b {
+    font-size: 19px;
+  }
+  .lane p span {
+    font-variant-numeric: tabular-nums;
+  }
+  .lane p > span {
+    font-size: clamp(26px, 3.4vw, 46px);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: var(--soft);
+  }
+  .over p > span {
+    color: var(--ink);
+  }
+  .lane :global(.film) {
+    border-radius: clamp(6px, 1.1vw, 14px);
+    background: var(--terminal);
+    box-shadow:
+      0 0 0 1px light-dark(transparent, #3a362f),
+      0 40px 80px -40px var(--shade);
+  }
+  .bar {
+    position: relative;
+    width: calc(var(--share) * 100%);
+    height: 10px;
+    margin-top: 20px;
+    border-radius: 5px;
+    background: var(--field);
+  }
+  .bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--done, 1) * 100%);
+    border-radius: 5px;
+    background: var(--amber);
+  }
+  .bar i::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: -6px;
+    bottom: -6px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--red);
+  }
+  @media (max-width: 700px) {
+    .race {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 40px;
+    }
+  }
+</style>

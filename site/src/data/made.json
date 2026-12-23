@@ -1,0 +1,81 @@
+[
+  [
+    "record_start",
+    {
+      "name": "vim",
+      "cols": 60,
+      "rows": 15
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "vim hello.py",
+      "keys": ["Enter"],
+      "at": 0.0
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "i",
+      "keys": [],
+      "at": 1.65
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "# Say something kind",
+      "keys": ["Enter"],
+      "at": 2.2
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "names = ['Ada', 'Grace', 'Linus']",
+      "keys": ["Enter", "Enter"],
+      "at": 4.43
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "for n, name in enumerate(names):",
+      "keys": ["Enter"],
+      "at": 7.78
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "    print(f'\\033[3{n + 4}mHello, {name}!\\033[0m')",
+      "keys": ["Escape"],
+      "at": 10.87
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": ":wq",
+      "keys": ["Enter"],
+      "at": 15.18
+    }
+  ],
+  [
+    "record_input",
+    {
+      "text": "python3 hello.py",
+      "keys": ["Enter"],
+      "at": 16.24
+    }
+  ],
+  [
+    "record_stop",
+    {
+      "at": 18.22
+    }
+  ],
+  ["render", {}]
+]

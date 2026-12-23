@@ -35,22 +35,32 @@ spinner, a carriage-return progress bar, colours, box drawing, and emoji
 fallback — edit the script and rerun rather than re-recording. Plain
 Python, no dependencies.
 
-## make-logo-cast.py
+## app-screenshots.py
 
 ```sh
-python3 scripts/make-logo-cast.py
-cargo run --release -- docs/assets/logo.cast -o docs/assets/logo.svg \
-    --no-background --font-size 28 --idle-time-limit 3 \
-    --theme-light github-light --theme-dark github-dark
+python3 scripts/app-screenshots.py            # every scene
+python3 scripts/app-screenshots.py library    # just one
 ```
 
-Generates `docs/assets/logo.cast`, the recording behind the animated
-wordmark in the README — the logo is terminal-svg's own output. A green
-prompt chevron types "terminal-svg", then the block cursor blinks twice
-(real DECTCEM hide/show events) before the loop restarts. The dual-theme
-render follows GitHub's light/dark colour scheme. The static app-icon
-mark next to it lives at `docs/assets/logo-mark.svg` and is the same file
-as the site's `site/public/favicon.svg` — edit one, copy to the other.
+Takes the pictures of the Mac app in `docs/assets/app/`. It builds the app
+with GPUI Kit's driver, fills a throwaway library with made-up recordings, and
+works the real app through each scene without taking over the screen. Needs an
+Apple silicon Mac and Google Chrome, which adds the window's corners and
+shadow. Check the pictures for anything personal before committing them.
+
+## bundle.sh, dmg.sh and the rest of the Mac app's packaging
+
+```sh
+./scripts/bundle.sh && open "target/bundle/Terminal SVG.app"
+```
+
+`bundle.sh` builds `Terminal SVG.app` under `target/bundle/`, signed for this
+Mac only unless it's given an identity, and `dmg.sh` packs it into a disk
+image. `notices.py` writes the licence notices of every crate in the app, and
+stops if one has a licence nobody has approved. `make-icon.sh` draws
+`packaging/AppIcon.icns` from the logo; rerun it when the logo changes. The logo
+itself is drawn by [`site/scripts/logo.mjs`](../site/README.md).
+`ci-keychain.sh` and `notarise.sh` are used only by the release workflow.
 
 ## make-fixtures.sh
 

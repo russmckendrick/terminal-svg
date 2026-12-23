@@ -1,0 +1,54 @@
+---
+import Shot from "../Shot.astro";
+---
+
+<section class="record" id="app" data-tone="red">
+  <h2 data-reveal>Record a command or a shell</h2>
+  <p class="lead" data-reveal style="--r:1">
+    Enter one command, or open a shell and work in it. You can add marks and
+    pause while it records.
+  </p>
+  <div class="show" data-rise>
+    <Shot name="recording" />
+  </div>
+</section>
+<script>
+  import { moving, span } from "../../scripts/page";
+  // Windows marked this way lean back, and stand up as they are scrolled to.
+  const all = [...document.querySelectorAll<HTMLElement>("[data-rise]")];
+  const rise = () => {
+    for (const el of all) {
+      const t = moving()
+        ? span(el.getBoundingClientRect().top, innerHeight * 0.25, innerHeight)
+        : 0;
+      el.style.transform = t
+        ? `perspective(1300px) translateY(${t * 40}px) rotateX(${t * 26}deg) scale(${1 - t * 0.1})`
+        : "";
+    }
+  };
+  addEventListener("scroll", () => requestAnimationFrame(rise), {
+    passive: true,
+  });
+  addEventListener("motionchange", rise);
+  rise();
+</script>
+<style>
+  .record {
+    --soft: #45150b;
+    position: relative;
+    color-scheme: light;
+    padding: clamp(90px, 15vh, 180px) var(--edge) clamp(90px, 16vh, 190px);
+    background: #ee6a52;
+    color: #1a1917;
+    text-align: center;
+  }
+  h2 {
+    font-size: clamp(42px, 7.4vw, 112px);
+    line-height: 0.95;
+    letter-spacing: -0.06em;
+  }
+  .show {
+    max-width: 1240px;
+    transform-origin: 50% 0;
+  }
+</style>

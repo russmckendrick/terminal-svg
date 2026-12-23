@@ -118,6 +118,13 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Whether text is dark on a light background.
+    pub fn is_light(&self) -> bool {
+        let Rgb { r, g, b } = self.background;
+        // Perceived brightness, by the usual weights.
+        (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) > 128_000
+    }
+
     pub fn from_toml(source: &str) -> Result<Theme> {
         let file: ThemeFile = toml::from_str(source).context("failed to parse theme")?;
         let c = &file.colors;

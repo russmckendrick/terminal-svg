@@ -1,0 +1,162 @@
+# Builds Terminal SVG.app and packs it in a disk image. A release calls it with
+# `signed`: signed with the Developer ID certificate and notarised by Apple. Run by
+# hand it hands the image back as an artifact and releases nothing.
+#
+# The six secrets are named here and never printed. The program is built before any
+# of them reaches the runner, so nothing a dependency runs while it builds can find
+# one, and the keychain and key file are deleted at the end however the run went.
+name: "🖥️ Mac app"
+
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: "Sign and notarise it. Off: an unsigned image that shows the build works."
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      signed:
+        type: boolean
+        default: true
+    secrets:
+      APPLE_CERTIFICATE:
+        required: true
+      APPLE_CERTIFICATE_PASSWORD:
+        required: true
+      KEYCHAIN_PASSWORD:
+        required: true
+      APPLE_API_ISSUER:
+        required: true
+      APPLE_API_KEY:
+        required: true
+      APPLE_API_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  secrets:
+    name: "🔐 Look for the signing secrets"
+    if: inputs.signed
+    runs-on: ubuntu-latest
+    steps:
+      - name: "🔐 Stop now if one is missing"
+        env:
+          HAVE: >-
+            APPLE_CERTIFICATE=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_CERTIFICATE) }}
+            APPLE_CERTIFICATE_PASSWORD=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_CERTIFICATE_PASSWORD) }}
+            KEYCHAIN_PASSWORD=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.KEYCHAIN_PASSWORD) }}
+            APPLE_API_ISSUER=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_ISSUER) }}
+            APPLE_API_KEY=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_KEY) }}
+            APPLE_API_PRIVATE_KEY=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_PRIVATE_KEY) }}
+        run: |
+          missing=0
+          for secret in $HAVE; do
+            if [ "${secret#*=}" != "true" ]; then
+              echo "::error::The secret ${secret%%=*} is not set in this repository, or still says REPLACE_ME"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  build:
+    name: "🏗️ Build the app"
+    needs: secrets
+    if: ${{ !cancelled() && (needs.secrets.result == 'success' || !inputs.signed) }}
+    # Apple silicon. Named, so it changes when this line does.
+    runs-on: macos-15
+    # The notary service is waited for twice, for up to half an hour each time.
+    timeout-minutes: 90
+    steps:
+      - name: "📥 Check out repository"
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: "🦀 Install Rust toolchain"
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: "⚡ Restore Rust cache"
+        uses: Swatinem/rust-cache@v2
+
+      - name: "🏗️ Build the program"
+        run: cargo build --release --locked --no-default-features --features mcp,app
+
+      - name: "🧩 Assemble the app, unsigned"
+        if: ${{ !inputs.signed }}
+        run: |
+          scripts/bundle.sh --bin target/release/terminal-svg
+          scripts/dmg.sh
+
+      - name: "🔐 Put the certificate in a keychain made for this run"
+        if: inputs.signed
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: scripts/ci-keychain.sh
+
+      - name: "✍️ Assemble the app and sign it"
+        if: inputs.signed
+        run: |
+          scripts/bundle.sh --bin target/release/terminal-svg \
+            --identity "$SIGNING_IDENTITY" --keychain "$SIGNING_KEYCHAIN"
+
+      - name: "🔑 Write the notarising key where only this run can read it"
+        if: inputs.signed
+        env:
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/terminal-svg-notary-key.p8"
+          umask 077
+          printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$key"
+          echo "NOTARY_KEY_FILE=$key" >> "$GITHUB_ENV"
+
+      # A ticket can't be stapled to a zip, so it goes on the app the zip was made from.
+      - name: "🍎 Have Apple notarise the app, then the disk image"
+        if: inputs.signed
+        env:
+          NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          app="target/bundle/Terminal SVG.app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Terminal-SVG.zip"
+          scripts/notarise.sh "$RUNNER_TEMP/Terminal-SVG.zip"
+          xcrun stapler staple "$app"
+          scripts/dmg.sh --identity "$SIGNING_IDENTITY" --keychain "$SIGNING_KEYCHAIN"
+          image="$(ls target/bundle/*.dmg)"
+          scripts/notarise.sh "$image"
+          xcrun stapler staple "$image"
+          # Stapling changed the file, so its checksum is written again.
+          (cd target/bundle && shasum -a 256 "$(basename "$image")" > "$(basename "$image").sha256")
+
+      # The app as people receive it: inside the image.
+      - name: "✅ Check that Gatekeeper accepts it"
+        if: inputs.signed
+        run: |
+          mount="$RUNNER_TEMP/image"
+          hdiutil attach "$(ls target/bundle/*.dmg)" -readonly -nobrowse -mountpoint "$mount" -quiet
+          trap 'hdiutil detach "$mount" -quiet' EXIT
+          codesign --verify --strict --verbose=2 "$mount/Terminal SVG.app"
+          xcrun stapler validate "$mount/Terminal SVG.app"
+          spctl --assess --type execute --verbose=2 "$mount/Terminal SVG.app"
+          "$mount/Terminal SVG.app/Contents/MacOS/terminal-svg" --version
+
+      - name: "🧹 Delete the keychain and the key"
+        if: always() && inputs.signed
+        run: scripts/ci-keychain.sh remove
+
+      - name: "⬆️ Upload artifact"
+        uses: actions/upload-artifact@v6
+        with:
+          name: terminal-svg-mac-app
+          path: |
+            target/bundle/*.dmg
+            target/bundle/*.dmg.sha256
+          if-no-files-found: error
+          compression-level: 0

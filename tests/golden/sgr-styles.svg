@@ -4,9 +4,9 @@
 <rect x="24" y="24" width="704" height="115" rx="10" fill="#282a36" filter="url(#shadow)"/>
 <circle cx="44" cy="40" r="6" fill="#ff5f57"/><circle cx="64" cy="40" r="6" fill="#febc2e"/><circle cx="84" cy="40" r="6" fill="#28c840"/>
 <text x="376" y="40" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="-apple-system,'Segoe UI',sans-serif" fill="#6272a4">sgr-styles</text>
-<rect x="384.4" y="72" width="58.8" height="17" fill="#f8f8f2"/>
+<g shape-rendering="crispEdges"><rect x="384.4" y="72" width="58.8" height="17" fill="#f8f8f2"/></g>
 
-<rect x="40" y="106" width="109.2" height="17" fill="#50fa7b"/><rect x="250" y="106" width="126" height="17" fill="#bd93f9"/>
+<g shape-rendering="crispEdges"><rect x="40" y="106" width="109.2" height="17" fill="#50fa7b"/><rect x="250" y="106" width="126" height="17" fill="#bd93f9"/></g>
 <g font-size="14">
 <text x="40" y="85.54" fill="#f8f8f2">plain</text><text x="90.4" y="85.54" fill="#f8f8f2" class="b">bold</text><text x="132.4" y="85.54" fill="#909194">faint</text><text x="182.8" y="85.54" fill="#f8f8f2" class="i">italic</text><text x="241.6" y="85.54" fill="#f8f8f2">underline</text><line x1="241.6" y1="87.71" x2="317.2" y2="87.71" stroke="#f8f8f2" stroke-width="1"/><text x="325.6" y="85.54" fill="#f8f8f2">strike</text><line x1="325.6" y1="81.06" x2="376" y2="81.06" stroke="#f8f8f2" stroke-width="1"/><text x="384.4" y="85.54" fill="#282a36">inverse</text>
 <text x="40" y="102.54" fill="#f8f8f2" class="b i">bold-italic</text><text x="140.8" y="102.54" fill="#f8f8f2">under-strike</text><line x1="140.8" y1="104.71" x2="241.6" y2="104.71" stroke="#f8f8f2" stroke-width="1"/><line x1="140.8" y1="98.06" x2="241.6" y2="98.06" stroke="#f8f8f2" stroke-width="1"/><text x="250" y="102.54" fill="#ff5555" class="b">bold-under-red</text><line x1="250" y1="104.71" x2="367.6" y2="104.71" stroke="#ff5555" stroke-width="1"/><text x="376" y="102.54" fill="#f8f8f2">blink</text>

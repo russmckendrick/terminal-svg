@@ -1,0 +1,131 @@
+---
+import Code from "../Code.astro";
+import Output from "../Output.astro";
+import Shot from "../Shot.astro";
+---
+
+<section class="part">
+  <div class="head"><h2 data-reveal>Other features</h2></div>
+  <div class="tiles">
+    <div class="tile wide" data-reveal>
+      <h3>Light and dark in one file</h3>
+      <p>
+        The picture follows the reader’s system setting. This is the same file
+        twice, once in each.
+      </p>
+      <div class="both">
+        {
+          ["light", "dark"].map((mode) => (
+            <div style={`color-scheme:${mode}`}>
+              <Output
+                name="both"
+                still="both-still"
+                alt={`A day's tides drawn in a terminal, in ${mode} colours.`}
+              />
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <div class="tile" data-reveal style="--r:1">
+      <h3>The recording is kept in the SVG</h3>
+      <p>Extract it to edit it or draw it again.</p>
+      <div class="fit">
+        <Code
+          title="Get the recording back"
+          lines={["terminal-svg extract demo.svg -o demo.cast"]}
+        />
+      </div>
+      <p class="last">
+        Recordings are asciicast files, the format asciinema uses.
+      </p>
+    </div>
+    <div class="tile" data-reveal>
+      <h3>Library</h3>
+      <p>Lists your recordings, and those an assistant made.</p>
+      <div class="window">
+        <Shot name="library" sizes="(min-width: 900px) 560px, 88vw" />
+      </div>
+    </div>
+    <div class="tile" data-reveal style="--r:1">
+      <h3>Export</h3>
+      <p>Save an animated SVG, a light and dark SVG, a still SVG or a PNG.</p>
+      <div class="window">
+        <Shot name="export" sizes="(min-width: 900px) 560px, 88vw" />
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 18px;
+    max-width: 1240px;
+    margin: clamp(36px, 6vh, 64px) auto 0;
+  }
+  .tile {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    background: var(--side);
+    padding: clamp(30px, 3.6vw, 48px) clamp(20px, 3.2vw, 44px) 0;
+  }
+  .tile > p:not(.soon) {
+    max-width: 25em;
+    margin: 10px auto 0;
+    color: var(--soft);
+  }
+  .tile {
+    grid-column: span 3;
+  }
+  .wide {
+    grid-column: span 4;
+  }
+  .wide + .tile {
+    grid-column: span 2;
+  }
+  /* The dark one in front, lower and to the right */
+  .both {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    margin: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.6vw, 48px);
+  }
+  .both > * {
+    grid-area: 1 / 1 / 2 / 9;
+    border-radius: 11px;
+    box-shadow: 0 30px 60px -26px var(--shade);
+  }
+  .both > :last-child {
+    grid-column: 5 / 13;
+    margin-top: 13%;
+  }
+  .fit {
+    margin: auto 0;
+    padding: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.6vw, 48px);
+  }
+  .fit :global(.out) {
+    border-radius: 9px;
+    box-shadow: 0 24px 50px -26px var(--shade);
+  }
+  .tile > .last:not(.soon) {
+    margin: 0 auto;
+    padding-bottom: clamp(30px, 3.6vw, 48px);
+    font-size: 16px;
+  }
+  .window {
+    margin: auto 0 0;
+    padding: clamp(26px, 3vw, 40px) 0 clamp(26px, 3.2vw, 44px);
+  }
+  @media (max-width: 860px) {
+    .tiles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tile,
+    .wide,
+    .wide + .tile {
+      grid-column: auto;
+    }
+  }
+</style>

@@ -4,11 +4,12 @@ use crate::term::screen::{PenColor, Screen, StyledRun};
 use crate::theme::{Rgb, Theme};
 
 use super::metrics::Metrics;
+use super::shapes::{Step, is_shape, outline};
 use super::svg::{fmt, xml_escape};
 use super::{FillMode, palette_class};
 
 /// The run's foreground as concrete RGB under one theme, faint applied.
-fn resolved_fg(run: &StyledRun, theme: &Theme) -> Rgb {
+pub fn resolved_fg(run: &StyledRun, theme: &Theme) -> Rgb {
     let fg = run.fg.resolve(theme);
     if run.faint {
         // Dim by blending halfway toward the effective background.
@@ -45,7 +46,9 @@ pub(super) fn background_rects(
     }
 }
 
-/// One row's background rects, with `y_top` as the row's top edge.
+/// One row's background rects, with `y_top` as the row's top edge. Columns
+/// rarely fall on whole pixels, so each edge would be antialiased on its own and
+/// the window would show through between neighbours; crisp edges close the gap.
 pub(super) fn row_background_rects(
     out: &mut String,
     runs: &[StyledRun],
@@ -54,6 +57,10 @@ pub(super) fn row_background_rects(
     y_top: f32,
     mode: &FillMode,
 ) {
+    if runs.iter().all(|run| run.bg.is_none()) {
+        return;
+    }
+    out.push_str(r#"<g shape-rendering="crispEdges">"#);
     for run in runs {
         let Some(bg) = run.bg else { continue };
         let fill = match mode {
@@ -72,6 +79,7 @@ pub(super) fn row_background_rects(
             fmt(m.line_h),
         );
     }
+    out.push_str("</g>");
 }
 
 /// Emit the text layer: one <text> element per styled run, plus drawn
@@ -173,10 +181,15 @@ pub(super) fn row_text_runs(
         for (offset, segment) in space_free_segments(&run.text) {
             // Wide runs are single-char, so offset is 0 and per-char
             // column width never matters within a segment.
+            let x = x + offset as f32 * m.cell_w;
+            if let Some(outline) = shape(segment, m) {
+                path(out, &outline, x, baseline - m.baseline(0), &attrs);
+                continue;
+            }
             let _ = write!(
                 out,
                 r#"<text x="{}" y="{}"{attrs}>{}</text>"#,
-                fmt(x + offset as f32 * m.cell_w),
+                fmt(x),
                 fmt(baseline),
                 xml_escape(segment),
             );
@@ -209,15 +222,48 @@ pub(super) fn row_text_runs(
     }
 }
 
-/// Maximal space-free segments of a run's text with their char offsets.
-fn space_free_segments(text: &str) -> impl Iterator<Item = (usize, &str)> {
-    text.split(' ')
-        .scan(0usize, |col, segment| {
-            let start = *col;
-            *col += segment.chars().count() + 1;
-            Some((start, segment))
-        })
-        .filter(|(_, segment)| !segment.is_empty())
+/// The pieces of a run's text with their char offsets: no piece has a space in
+/// it, and a character that is drawn as a shape is a piece of its own.
+pub fn space_free_segments(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut rest = text;
+    let mut col = 0;
+    std::iter::from_fn(move || {
+        let spaces = rest.len() - rest.trim_start_matches(' ').len();
+        rest = &rest[spaces..];
+        col += spaces;
+        let first = rest.chars().next()?;
+        let len = match is_shape(first) {
+            true => first.len_utf8(),
+            false => rest.find(|c| c == ' ' || is_shape(c)).unwrap_or(rest.len()),
+        };
+        let (segment, after) = rest.split_at(len);
+        let start = col;
+        rest = after;
+        col += segment.chars().count();
+        Some((start, segment))
+    })
+}
+
+/// The outline of a segment that is drawn as a shape.
+pub fn shape(segment: &str, m: &Metrics) -> Option<Vec<Step>> {
+    outline(segment.chars().next()?, m)
+}
+
+fn path(out: &mut String, outline: &[Step], x: f32, y: f32, attrs: &str) {
+    out.push_str("<path d=\"");
+    for step in outline {
+        let (letter, points) = match step {
+            Step::Move(a, b) => ('M', &[*a, *b][..]),
+            Step::Line(a, b) => ('L', &[*a, *b][..]),
+            Step::Curve(points) => ('C', &points[..]),
+        };
+        out.push(letter);
+        for (i, point) in points.chunks(2).enumerate() {
+            let gap = if i == 0 { "" } else { " " };
+            let _ = write!(out, "{gap}{} {}", fmt(x + point[0]), fmt(y + point[1]));
+        }
+    }
+    let _ = write!(out, "Z\"{attrs}/>");
 }
 
 fn decoration_line(out: &mut String, x: f32, width: f32, y: f32, thickness: f32, color_attr: &str) {

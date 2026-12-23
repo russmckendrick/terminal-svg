@@ -1,0 +1,21 @@
+---
+// Commands to copy. `prompt` is drawn, not copied.
+import { highlight } from "../lib/highlight";
+interface Props {
+  title: string;
+  lines: string[];
+  prompt?: string;
+}
+const { title, lines, prompt = "$" } = Astro.props;
+---
+
+<div class="code">
+  <div class="code-bar">
+    <span class="code-title">{title}</span><button
+      type="button"
+      class="copy"
+      data-copy={lines.join("\n")}>Copy</button
+    >
+  </div>
+  <pre><code>{lines.map((l) => <span class="typed" data-prompt={prompt || undefined} set:html={highlight(l)} />)}</code></pre>
+</div>

@@ -36,12 +36,15 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Using version: ${VERSION}"
 
+      - name: "📥 Check out repository"
+        uses: actions/checkout@v6
+
       - name: "🔐 Download checksums"
         run: |
           mkdir -p build
           VERSION=${{ steps.version.outputs.version }}
 
-          for file in terminal-svg-darwin-amd64.sha256 terminal-svg-darwin-arm64.sha256 terminal-svg-linux-amd64.sha256 terminal-svg-linux-arm64.sha256; do
+          for file in "Terminal-SVG-${VERSION#v}-arm64.dmg.sha256" terminal-svg-darwin-amd64.sha256 terminal-svg-linux-amd64.sha256 terminal-svg-linux-arm64.sha256; do
             for attempt in 1 2 3 4 5; do
               if curl -L --fail -o "build/${file}" "https://github.com/${{ github.repository }}/releases/download/${VERSION}/${file}"; then
                 break
@@ -64,73 +67,28 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: homebrew-tap
 
-      - name: "🍻 Update formula"
+      # One cask for everyone. Apple silicon Macs get the app with the command
+      # inside it; Intel Macs and Linux get the command alone.
+      - name: "🍻 Write the cask"
         run: |
           VERSION=${{ steps.version.outputs.version }}
-          DARWIN_AMD64_SHA=$(cut -d' ' -f1 build/terminal-svg-darwin-amd64.sha256)
-          DARWIN_ARM64_SHA=$(cut -d' ' -f1 build/terminal-svg-darwin-arm64.sha256)
-          LINUX_AMD64_SHA=$(cut -d' ' -f1 build/terminal-svg-linux-amd64.sha256)
-          LINUX_ARM64_SHA=$(cut -d' ' -f1 build/terminal-svg-linux-arm64.sha256)
+          ./.github/scripts/cask.sh "${VERSION#v}" build > homebrew-tap/Casks/terminal-svg.rb
 
           cd homebrew-tap
-          mkdir -p Formula
 
-          cat > Formula/terminal-svg.rb << EOF
-          class TerminalSvg < Formula
-            desc "Pixel-perfect SVG screenshots of terminal output with window chrome"
-            homepage "https://github.com/${{ github.repository }}"
-            version "${VERSION#v}"
-
-            on_macos do
-              if Hardware::CPU.arm?
-                url "https://github.com/${{ github.repository }}/releases/download/${VERSION}/terminal-svg-darwin-arm64"
-                sha256 "${DARWIN_ARM64_SHA}"
-              else
-                url "https://github.com/${{ github.repository }}/releases/download/${VERSION}/terminal-svg-darwin-amd64"
-                sha256 "${DARWIN_AMD64_SHA}"
-              end
-            end
-
-            on_linux do
-              if Hardware::CPU.arm?
-                url "https://github.com/${{ github.repository }}/releases/download/${VERSION}/terminal-svg-linux-arm64"
-                sha256 "${LINUX_ARM64_SHA}"
-              else
-                url "https://github.com/${{ github.repository }}/releases/download/${VERSION}/terminal-svg-linux-amd64"
-                sha256 "${LINUX_AMD64_SHA}"
-              end
-            end
-
-            def install
-              on_macos do
-                if Hardware::CPU.arm?
-                  bin.install "terminal-svg-darwin-arm64" => "terminal-svg"
-                else
-                  bin.install "terminal-svg-darwin-amd64" => "terminal-svg"
-                end
-              end
-
-              on_linux do
-                if Hardware::CPU.arm?
-                  bin.install "terminal-svg-linux-arm64" => "terminal-svg"
-                else
-                  bin.install "terminal-svg-linux-amd64" => "terminal-svg"
-                end
-              end
-            end
-
-            test do
-              assert_match "terminal-svg", shell_output("#{bin}/terminal-svg --version")
-            end
-          end
-          EOF
+          # Up to 0.6 this was a formula. Homebrew moves people across on their
+          # next update when the formula is gone and this names the cask.
+          rm -f Formula/terminal-svg.rb
+          [ -f tap_migrations.json ] || echo '{}' > tap_migrations.json
+          jq '. + {"terminal-svg": "terminal-svg"}' tap_migrations.json > migrations.new
+          mv migrations.new tap_migrations.json
 
           git config user.name "GitHub Action"
           git config user.email "action@github.com"
-          git add -A -- Formula
+          git add -A -- Casks/terminal-svg.rb Formula tap_migrations.json
 
           if git diff --cached --quiet; then
-            echo "Formula already up to date"
+            echo "Cask already up to date"
             exit 0
           fi
 

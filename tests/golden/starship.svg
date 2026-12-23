@@ -4,11 +4,11 @@
 <rect x="24" y="24" width="704" height="115" rx="10" fill="#282a36" filter="url(#shadow)"/>
 <circle cx="44" cy="40" r="6" fill="#ff5f57"/><circle cx="64" cy="40" r="6" fill="#febc2e"/><circle cx="84" cy="40" r="6" fill="#28c840"/>
 <text x="376" y="40" text-anchor="middle" dominant-baseline="central" font-size="12" font-family="-apple-system,'Segoe UI',sans-serif" fill="#6272a4">starship</text>
-<rect x="40" y="72" width="67.2" height="17" fill="#005f87"/><rect x="107.2" y="72" width="8.4" height="17" fill="#444444"/><rect x="115.6" y="72" width="8.4" height="17" fill="#444444"/><rect x="124" y="72" width="16.8" height="17" fill="#444444"/><rect x="140.8" y="72" width="75.6" height="17" fill="#444444"/>
+<g shape-rendering="crispEdges"><rect x="40" y="72" width="67.2" height="17" fill="#005f87"/><rect x="107.2" y="72" width="8.4" height="17" fill="#444444"/><rect x="115.6" y="72" width="8.4" height="17" fill="#444444"/><rect x="124" y="72" width="16.8" height="17" fill="#444444"/><rect x="140.8" y="72" width="75.6" height="17" fill="#444444"/></g>
 
 
 <g font-size="14">
-<text x="48.4" y="85.54" fill="#ffffff"></text><text x="65.2" y="85.54" fill="#ffffff">main</text><text x="107.2" y="85.54" fill="#005f87"></text><text x="124" y="85.54" fill="#ffffa5">🦀</text><text x="149.2" y="85.54" fill="#ffffa5">v1.95.0</text><text x="216.4" y="85.54" fill="#444444"></text><text x="233.2" y="85.54" fill="#50fa7b" class="b">❯</text><text x="250" y="85.54" fill="#f8f8f2">cargo</text><text x="300.4" y="85.54" fill="#f8f8f2">build</text>
+<text x="48.4" y="85.54" fill="#ffffff"></text><text x="65.2" y="85.54" fill="#ffffff">main</text><path d="M106.7 72L107.2 72L115.6 80.5L107.2 89L106.7 89Z" fill="#005f87"/><text x="124" y="85.54" fill="#ffffa5">🦀</text><text x="149.2" y="85.54" fill="#ffffa5">v1.95.0</text><path d="M215.9 72L216.4 72L224.8 80.5L216.4 89L215.9 89Z" fill="#444444"/><text x="233.2" y="85.54" fill="#50fa7b" class="b">❯</text><text x="250" y="85.54" fill="#f8f8f2">cargo</text><text x="300.4" y="85.54" fill="#f8f8f2">build</text>
 <text x="65.2" y="102.54" fill="#909194">Compiling</text><text x="149.2" y="102.54" fill="#f8f8f2">terminal-svg</text><text x="258.4" y="102.54" fill="#f8f8f2">v0.1.0</text>
 <text x="73.6" y="119.54" fill="#50fa7b" class="b">Finished</text><text x="149.2" y="119.54" fill="#f8f8f2">dev</text><text x="182.8" y="119.54" fill="#f8f8f2">profile</text><text x="250" y="119.54" fill="#f8f8f2">in</text><text x="275.2" y="119.54" fill="#f8f8f2">7.5s</text>
 </g>

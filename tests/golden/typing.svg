@@ -14,7 +14,7 @@
 <g id="r6"><text x="40" y="13.54" fill="#f8f8f2">$</text><text x="56.8" y="13.54" fill="#f8f8f2">progress</text><text x="132.4" y="13.54" fill="#f8f8f2">▓░░</text><text x="166" y="13.54" fill="#f8f8f2">33%</text></g>
 <g id="r7"><text x="40" y="13.54" fill="#f8f8f2">$</text><text x="56.8" y="13.54" fill="#f8f8f2">progress</text><text x="132.4" y="13.54" fill="#f8f8f2">▓▓░</text><text x="166" y="13.54" fill="#f8f8f2">66%</text></g>
 <g id="r8"><text x="40" y="13.54" fill="#f8f8f2">$</text><text x="56.8" y="13.54" fill="#f8f8f2">progress</text><text x="132.4" y="13.54" fill="#f8f8f2">▓▓▓</text><text x="166" y="13.54" fill="#f8f8f2">100%</text></g>
-<g id="r9"><rect x="56.8" y="0" width="33.6" height="17" fill="#f8f8f2"/><text x="40" y="13.54" fill="#f8f8f2">$</text><text x="56.8" y="13.54" fill="#282a36">done</text></g>
+<g id="r9"><g shape-rendering="crispEdges"><rect x="56.8" y="0" width="33.6" height="17" fill="#f8f8f2"/></g><text x="40" y="13.54" fill="#f8f8f2">$</text><text x="56.8" y="13.54" fill="#282a36">done</text></g>
 </defs>
 <g font-size="14">
 <g class="f" id="f0"><rect x="40" y="72" width="8.4" height="17" fill="#f8f8f2" opacity="0.55"/></g>

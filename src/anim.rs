@@ -5,9 +5,9 @@ use crate::term::screen::Screen;
 /// Bursts of output closer together than this collapse into one frame.
 const MAX_FPS: f64 = 30.0;
 /// Hold on the final frame before the loop restarts.
-const TRAILING_PAUSE: f64 = 1.5;
+pub const TRAILING_PAUSE: f64 = 1.5;
 /// Idle cap applied when neither the CLI nor the cast header set one.
-const DEFAULT_IDLE_LIMIT: f64 = 2.0;
+pub const DEFAULT_IDLE_LIMIT: f64 = 2.0;
 
 #[derive(Debug, Clone)]
 pub struct AnimOptions {
@@ -38,6 +38,28 @@ pub struct Animation {
     pub duration: f64,
     pub cols: usize,
     pub rows: usize,
+}
+
+impl Animation {
+    /// A single screen with no cursor and no motion.
+    pub fn still(screen: Screen) -> Self {
+        Self {
+            duration: 0.0,
+            cols: screen.cols,
+            rows: screen.rows.len().max(1),
+            frames: vec![Frame {
+                time: 0.0,
+                screen,
+                cursor: None,
+            }],
+        }
+    }
+
+    /// The frame showing `time` seconds into playback.
+    pub fn frame_at(&self, time: f64) -> &Frame {
+        let after = self.frames.partition_point(|f| f.time <= time);
+        &self.frames[after.max(1) - 1]
+    }
 }
 
 /// Replay cast events through a virtual terminal and collect deduplicated
