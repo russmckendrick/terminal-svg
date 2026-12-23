@@ -114,8 +114,8 @@ terminal-svg edit demo.cast \
 ```
 
 Matches are masked with `*` per character so layout and timing are
-untouched. (A secret interleaved with cursor-movement escapes can still
-evade a regex — eyeball the result.)
+untouched. (Text drawn out of order with cursor movement can still evade a
+regex — eyeball the result.)
 
 ## The visual editor
 
@@ -133,6 +133,22 @@ terminal-svg editor demo.cast          # opens the browser
 terminal-svg editor demo.svg -o v2.svg # re-edit a shipped SVG
 terminal-svg editor --port 7391 --no-open
 ```
+
+## Let an AI assistant record it
+
+`terminal-svg mcp` gives an AI assistant a terminal it can record. Ask for a
+demo and it types the commands, waits for each one, renders the result, and
+checks a preview before handing it over. In Claude Code:
+
+```sh
+claude mcp add --scope user terminal-svg -- terminal-svg mcp
+```
+
+Then: *"Record a demo of our install steps and put it in the README."* Other
+clients, the tools, and what to know about safety are in the
+[MCP guide](docs/mcp.md).
+
+## Recordings are asciicasts
 
 Recordings are standard [asciicast v2](https://docs.asciinema.org/manual/asciicast/v2/)
 files — `asciinema play demo.cast` works, and existing asciinema recordings
@@ -154,7 +170,8 @@ the [CLI reference](docs/usage.md).
 
 | Flag | Default | |
 |---|---|---|
-| `-o, --output` | `terminal.svg` | `-` writes to stdout |
+| `-o, --output` | `terminal.svg` | a `.png` name writes a PNG still; `-` writes to stdout |
+| `--scale` | 2 | pixels per SVG unit when writing a PNG |
 | `-t, --theme` | `dracula` | built-in name, path to a `.toml`, or `auto` (asciicast v3's embedded palette) |
 | `--theme-light` / `--theme-dark` | | dual-theme SVG switched by `prefers-color-scheme`, static or animated |
 | `--chrome` | `macos` | window style: `macos`, `windows`, `ubuntu`, `none` |
@@ -255,7 +272,7 @@ rename it `terminal-svg.exe`, and put it somewhere on your `PATH` —
 Every binary has a `.sha256` next to it on the release page if you want to
 [verify the download](docs/install.md#verifying-checksums).
 
-**From source** (Rust 1.85+):
+**From source** (Rust 1.88+):
 
 ```sh
 cargo install --git https://github.com/russmckendrick/terminal-svg
@@ -306,6 +323,7 @@ renderer-compatibility rules that keep columns aligned everywhere) is in
 - [Installation guide](docs/install.md) — Homebrew, release binaries for
   macOS/Linux/Windows, checksum verification, building from source
 - [CLI reference](docs/usage.md) — every flag, all subcommands, and recipes
+- [MCP guide](docs/mcp.md) — recording with an AI assistant
 - [Themes](docs/themes.md) — the built-ins and the custom TOML format
 - [Architecture](docs/architecture.md) — the full pipeline walkthrough
 - [Scripts](scripts/README.md) — the development helpers in [scripts/](scripts/)

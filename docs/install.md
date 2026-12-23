@@ -146,7 +146,7 @@ terminal-svg --man | man -l -
 
 ## Building from source
 
-You need a Rust toolchain (1.85 or newer — the crate uses the 2024 edition);
+You need a Rust toolchain (1.88 or newer);
 [rustup](https://rustup.rs) is the usual way to get one. The JetBrainsMono
 Nerd Font faces in `assets/fonts/` are vendored in the repo and baked into
 the binary at build time, so there's nothing extra to fetch.
@@ -161,6 +161,9 @@ cd terminal-svg
 cargo install --path .
 ```
 
+For a smaller binary without the [MCP server](mcp.md), add
+`--no-default-features`.
+
 Both put `terminal-svg` in `~/.cargo/bin`. For a binary without installing,
 `cargo build --release` leaves it at `target/release/terminal-svg`.
 
@@ -171,6 +174,8 @@ Both put `terminal-svg` in `~/.cargo/bin`. For a binary without installing,
   put it)
 - Cargo: `cargo uninstall terminal-svg`
 
-terminal-svg writes nothing outside the SVGs (and `.cast` files) you ask
-it for — no caches to clean up. If you created a config file
+On the command line, terminal-svg writes nothing beyond the files you ask it
+for — no caches to clean up. Recordings made through an
+[AI assistant](mcp.md) are in `~/.local/share/terminal-svg/recordings`; look
+through them before you delete that folder. If you created a config file
 (`~/.config/terminal-svg/config.toml`), delete it too.

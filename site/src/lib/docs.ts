@@ -20,7 +20,7 @@ const sources = import.meta.glob<string>("../../../docs/*.md", {
   eager: true,
 });
 
-const DOC_ORDER = ["install", "usage", "themes", "architecture"];
+const DOC_ORDER = ["install", "usage", "mcp", "themes", "architecture"];
 
 function cleanInlineMarkdown(value: string): string {
   return value

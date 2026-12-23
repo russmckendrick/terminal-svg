@@ -1,6 +1,8 @@
 pub mod input;
+pub mod keys;
 pub mod pty;
 pub mod record;
+pub mod session;
 
 use anyhow::Result;
 use std::path::PathBuf;

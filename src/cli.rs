@@ -13,11 +13,21 @@ Examples:
   terminal-svg demo.cast --speed 2              replay a recording as animated SVG
   terminal-svg demo.cast --theme-light github-light --theme-dark github-dark
   terminal-svg demo.svg -t nord                 re-render an SVG (it carries its source)
+  terminal-svg demo.cast --at 3.5 -o still.png  write a PNG of one moment
   terminal-svg extract demo.svg                 recover the recording from an SVG
   terminal-svg edit demo.cast --redact 'ghp_\\w+' -o clean.cast
   terminal-svg editor demo.cast                 tweak every option live in the browser
+  terminal-svg mcp                              let an AI assistant record for you
 
 Docs & recipes: https://github.com/russmckendrick/terminal-svg/tree/main/docs";
+
+#[cfg(feature = "mcp")]
+const MCP_EXAMPLES: &str = "\
+Set it up in Claude Code:
+  claude mcp add --scope user terminal-svg -- terminal-svg mcp
+
+Then ask for what you want, for example:
+  \"Record a demo of our install steps and put it in the README\"";
 
 /// Render terminal output as a pixel-perfect SVG screenshot.
 ///
@@ -110,6 +120,20 @@ pub enum Sub {
     /// Open a recording in the visual editor: a local web page with live
     /// preview of every render option
     Editor(EditorArgs),
+    /// Let an AI assistant record and render: an MCP server on stdin and
+    /// stdout, started by the assistant rather than by hand
+    #[cfg(feature = "mcp")]
+    Mcp(McpArgs),
+}
+
+#[cfg(feature = "mcp")]
+#[derive(Debug, Args)]
+#[command(after_help = MCP_EXAMPLES)]
+pub struct McpArgs {
+    /// Folder to keep recordings in
+    /// (default: ~/.local/share/terminal-svg/recordings)
+    #[arg(long, value_name = "PATH", help_heading = "Capture")]
+    pub library: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]
@@ -200,7 +224,8 @@ fn parse_cut_range(s: &str) -> Result<(f64, f64), String> {
 /// identical to the pre-subcommand CLI.
 #[derive(Debug, Args)]
 pub struct StyleArgs {
-    /// Output path ("-" writes the SVG to stdout)
+    /// Output path; a .png extension writes a still PNG instead of an SVG
+    /// ("-" writes the SVG to stdout)
     #[arg(
         short,
         long,
@@ -209,6 +234,15 @@ pub struct StyleArgs {
         help_heading = "Output & themes"
     )]
     pub output: String,
+
+    /// Pixels per SVG unit when writing a PNG
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 2.0,
+        help_heading = "Output & themes"
+    )]
+    pub scale: f32,
 
     /// Theme name, path to a custom theme .toml, or "auto" to use the
     /// palette embedded in an asciicast v3 recording
@@ -324,6 +358,13 @@ impl StyleArgs {
     pub fn margin(&self) -> f32 {
         self.margin
             .unwrap_or(if self.shadow() { 24.0 } else { 0.0 })
+    }
+
+    /// Whether the output path asks for a PNG.
+    pub fn wants_png(&self) -> bool {
+        std::path::Path::new(&self.output)
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("png"))
     }
 
     /// The effective chrome style: --no-window and --no-background both

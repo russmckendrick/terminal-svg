@@ -6,12 +6,13 @@ terminal-svg rec [OPTIONS] [-- <COMMAND>...]
 terminal-svg extract <INPUT> [OPTIONS]
 terminal-svg edit <INPUT> -o <PATH> [OPTIONS]
 terminal-svg editor [INPUT] [OPTIONS]
+terminal-svg mcp [--library <PATH>]
 ```
 
 ## Input modes
 
-terminal-svg takes terminal output from one of five places and always
-produces an SVG:
+terminal-svg takes terminal output from one of five places and produces an
+SVG, or a [PNG](#png-stills) if you ask for one:
 
 **Run a command in a PTY.** Everything after `--` is spawned under a real
 pseudo-terminal, so `isatty()` is true and programs switch on colour,
@@ -98,6 +99,22 @@ frames are deduplicated, and repeated rows are shared across frames via
 `--no-loop` plays once and freezes. The result is pure SVG/CSS — it animates
 anywhere an `<img>` tag renders, GitHub READMEs included, no JavaScript.
 
+## PNG stills
+
+Give `-o` a `.png` name and you get a picture instead of an SVG, for places
+that don't take SVGs:
+
+```sh
+terminal-svg -o shot.png -- lsd -la
+terminal-svg demo.cast --at 3.5 -o midpoint.png
+```
+
+A recording becomes a still of its last screen, or of the moment `--at`
+names. `--scale` sets the pixels per SVG unit; the default of 2 is sharp on
+high-density displays. A PNG holds one theme, so
+`--theme-light`/`--theme-dark` need an SVG, and it doesn't carry its
+recording, so keep the `.cast` or an SVG to render from later.
+
 ## Round-tripping: the SVG is its own source
 
 Rendered SVGs embed the original input — the `.cast` file byte-for-byte,
@@ -144,9 +161,10 @@ terminal-svg edit demo.cast \
 - `--redact` matches across event boundaries in both the output stream
   and the keystroke (input) stream, so a token split over several events
   — or typed character-by-character — is still caught. Masking is
-  per-character, so layout and timing don't shift. Limitation: a secret
-  interleaved with cursor-movement escape sequences can evade a regex;
-  check the result before publishing.
+  per-character, so layout and timing don't shift. The recording's title is
+  masked as well, and colour changes in the middle of a secret don't hide
+  it. Limitation: text drawn out of order with cursor movement can evade a
+  regex; check the result before publishing.
 - `--cut` ranges refer to the original timeline; multiple ranges are
   applied from the latest backwards so they don't interact.
 - `--max-pause` is `--idle-time-limit` made permanent: the gaps are
@@ -199,13 +217,27 @@ after that, Save and Download embed the **edited** cast, so
 `terminal-svg extract` recovers your edits. An untouched session keeps
 the original bytes exactly.
 
+## AI assistants: `terminal-svg mcp`
+
+`mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server
+that lets an AI assistant record and render for you. The assistant starts it;
+for Claude Code, that's set up once with:
+
+```sh
+claude mcp add --scope user terminal-svg -- terminal-svg mcp
+```
+
+Setup for other clients, the tools it offers, and what to know about safety
+are in [mcp.md](mcp.md).
+
 ## Options
 
 ### Output and themes
 
 | Flag | Default | |
 |---|---|---|
-| `-o, --output <PATH>` | `terminal.svg` | `-` writes the SVG to stdout |
+| `-o, --output <PATH>` | `terminal.svg` | a `.png` extension writes a [PNG still](#png-stills); `-` writes the SVG to stdout |
+| `--scale <N>` | `2` | pixels per SVG unit when writing a PNG |
 | `-t, --theme <THEME>` | `dracula` | built-in name, path to a `.toml`, or `auto` for the palette embedded in an asciicast v3 — see [themes.md](themes.md) |
 | `--theme-light <THEME>` | | with `--theme-dark`: emit both palettes in one SVG, switched by the viewer's `prefers-color-scheme`; works for static and animated output |
 | `--theme-dark <THEME>` | | the dark half of the pair |
@@ -242,6 +274,7 @@ the original bytes exactly.
 | `-r, --rows <N>` | `24` (`rec`: current terminal) | PTY height; image height still follows content; for a `.cast` input, overrides the recording's height |
 | `--timeout <SECS>` | | kill the PTY command after N seconds and render what was captured — handy for `tail -f`-ish commands and CI |
 | `--cast <PATH>` | output stem + `.cast` | (`rec` only) where the asciicast is saved |
+| `--library <PATH>` | `~/.local/share/terminal-svg/recordings` | (`mcp` only) the folder recordings are kept in |
 
 ### Animation
 
@@ -285,6 +318,7 @@ padding = 12.0
 # idle-time-limit = 3.0
 # no-shadow = true
 # no-embed-source = true
+# library = "~/Recordings"           # where `mcp` keeps recordings
 ```
 
 Unknown keys are an error (typos fail loudly rather than silently doing

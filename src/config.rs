@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail};
 use clap::parser::ValueSource;
 
 use crate::cli::{AnimArgs, Cli, StyleArgs, Sub};
+use crate::options::RenderOptions;
 use crate::render::{ChromeStyle, CursorStyle};
 
 /// Keys mirror the long flag names.
@@ -31,6 +32,43 @@ pub struct Config {
     pub idle_time_limit: Option<f64>,
     pub no_shadow: Option<bool>,
     pub no_embed_source: Option<bool>,
+    /// Folder recordings are saved in when no path is given.
+    pub library: Option<PathBuf>,
+}
+
+impl Config {
+    /// The render defaults on their own, for callers with no command line.
+    pub fn render_options(&self) -> Result<RenderOptions> {
+        if self.theme_light.is_some() != self.theme_dark.is_some() {
+            bail!("theme-light and theme-dark must be set together in the config file");
+        }
+        Ok(RenderOptions {
+            theme: self.theme.clone(),
+            theme_light: self.theme_light.clone(),
+            theme_dark: self.theme_dark.clone(),
+            chrome: self.chrome,
+            cursor: self.cursor,
+            font_size: self.font_size,
+            line_height: self.line_height,
+            padding: self.padding,
+            margin: self.margin,
+            title_emoji: self.title_emoji.clone(),
+            font_family: self.font_family.clone(),
+            speed: self.speed,
+            idle_time_limit: self.idle_time_limit,
+            no_shadow: self.no_shadow.unwrap_or(false),
+            ..Default::default()
+        })
+    }
+
+    /// The configured library folder, with a leading `~/` expanded.
+    pub fn library_dir(&self) -> Option<PathBuf> {
+        let dir = self.library.as_ref()?;
+        match (dir.strip_prefix("~"), std::env::home_dir()) {
+            (Ok(rest), Some(home)) => Some(home.join(rest)),
+            _ => Some(dir.clone()),
+        }
+    }
 }
 
 /// The default config location: `$XDG_CONFIG_HOME/terminal-svg/config.toml`,
@@ -78,8 +116,11 @@ pub fn apply(cli: &mut Cli, matches: &clap::ArgMatches, config: &Config) -> Resu
                 .expect("editor subcommand parsed");
             apply_style(&mut editor.style, &mut editor.anim, m, config)
         }
-        // extract and edit have no render flags to default.
+        // These have no render flags to default (mcp reads the config
+        // directly).
         Some(Sub::Extract(_) | Sub::Edit(_)) => Ok(()),
+        #[cfg(feature = "mcp")]
+        Some(Sub::Mcp(_)) => Ok(()),
         None => apply_style(&mut cli.style, &mut cli.anim, matches, config),
     }
 }

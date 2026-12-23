@@ -179,6 +179,51 @@ fn render_static(
     render::render(&screen, theme, &config)
 }
 
+/// --cols/--rows replay the recording through a different-sized
+/// terminal: the override sets the initial grid, recorded resize events
+/// still apply on top, and the emulator reflows/clips exactly as a real
+/// resize would.
+fn with_grid_override(header: &cast::Header, opts: &RenderOptions) -> cast::Header {
+    let mut h = header.clone();
+    if let Some(c) = opts.cols {
+        h.width = c;
+    }
+    if let Some(r) = opts.rows {
+        h.height = r;
+    }
+    h
+}
+
+/// One frame of a recording as a static SVG: the terminal's window as it
+/// looked `at` seconds in (the end when unset). Unlike `--at`, which
+/// renders everything scrolled past as well, this is what the animated SVG
+/// shows at that moment.
+pub fn render_frame(
+    header: &cast::Header,
+    events: &[cast::Event],
+    opts: &RenderOptions,
+    at: Option<f64>,
+) -> Result<String> {
+    let header = with_grid_override(header, opts);
+    let mut terminal = term::Interpreter::new(header.width, header.height);
+    let mut all = String::new();
+    for event in events {
+        if at.is_none_or(|at| event.time <= at) {
+            match &event.data {
+                cast::EventData::Output(data) => terminal.feed(data),
+                cast::EventData::Resize { cols, rows } => terminal.resize(*cols, *rows),
+                cast::EventData::Other { .. } => {}
+            }
+        }
+        if let cast::EventData::Output(data) = &event.data {
+            all.push_str(data);
+        }
+    }
+    let title = resolve_title(opts, [header.title.clone(), best_osc_title(&all)]);
+    let theme = load_theme(opts.theme(), header.theme.as_ref())?;
+    render_static(terminal.snapshot(), title, &theme, opts)
+}
+
 /// Render an asciicast to an animated SVG (or a static screen with
 /// --static / --at).
 fn render_cast(
@@ -186,21 +231,7 @@ fn render_cast(
     events: &[cast::Event],
     opts: &RenderOptions,
 ) -> Result<String> {
-    // --cols/--rows replay the recording through a different-sized
-    // terminal: the override sets the initial grid, recorded resize
-    // events still apply on top, and the emulator reflows/clips exactly
-    // as a real resize would.
-    let header = {
-        let mut h = header.clone();
-        if let Some(c) = opts.cols {
-            h.width = c;
-        }
-        if let Some(r) = opts.rows {
-            h.height = r;
-        }
-        h
-    };
-    let header = &header;
+    let header = &with_grid_override(header, opts);
 
     if let Some(from) = opts.from
         && from < 0.0

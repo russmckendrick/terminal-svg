@@ -7,7 +7,8 @@ Everything beyond the [top-level README](../README.md) lives here.
 | Doc | What's in it |
 |---|---|
 | [install.md](install.md) | Installing on macOS, Linux, and Windows — Homebrew, prebuilt release binaries, checksum verification, building from source |
-| [usage.md](usage.md) | Full CLI reference — all input modes, every subcommand (`rec`, `extract`, `edit`, `editor`), every flag with defaults and behaviour notes, and recipes for common jobs |
+| [usage.md](usage.md) | Full CLI reference — all input modes, every subcommand (`rec`, `extract`, `edit`, `editor`, `mcp`), every flag with defaults and behaviour notes, and recipes for common jobs |
+| [mcp.md](mcp.md) | Letting an AI assistant record and render for you — setup, the tools it gets, where recordings go, and what to know about safety |
 | [themes.md](themes.md) | The built-in themes and the TOML format for writing your own |
 | [architecture.md](architecture.md) | How the capture → interpret → render → embed pipeline works, and the renderer-compatibility rules that keep columns aligned everywhere |
 | [scripts/README.md](../scripts/README.md) | The development helper scripts — the gallery visual sweep, the README demo generator, and the test-fixture generator |

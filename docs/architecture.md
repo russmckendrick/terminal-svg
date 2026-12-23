@@ -20,6 +20,21 @@ Three sources produce the same thing — raw bytes:
   child with an optional timeout (kill + keep whatever was captured).
 - **stdin / file** (`input.rs`): read to end, nothing clever.
 
+Recording is a layer of its own. A `Session` (`session.rs`) owns the PTY, the
+child process and the asciicast being written, and knows nothing about who is
+driving it. Two front ends sit on top:
+
+- **`rec`** (`record.rs`) mirrors a session to your terminal and passes your
+  keystrokes and window resizes through.
+- **The MCP server** (`src/mcp/`) drives one with no terminal at all: it
+  types, presses keys (`keys.rs`), and waits for text to appear. With nobody
+  there to answer when a program asks its terminal a question (cursor
+  position, device type, background colour), the session answers.
+
+Every event is flushed as it happens, so a recording can be followed live and
+survives the process being killed. Reads are decoded as one stream, so a
+character split across two of them arrives whole.
+
 ## 2. Interpret (`src/term/`)
 
 The bytes are fed through [avt](https://github.com/asciinema/avt),
@@ -91,6 +106,22 @@ Two constraints discovered the hard way:
   ends in `Apple Color Emoji / Segoe UI Emoji / Noto Color Emoji` so they
   render natively everywhere.
 
+## PNG output (`src/png.rs`)
+
+PNGs are the static SVG rasterized by [resvg](https://github.com/linebender/resvg)
+in-process. resvg doesn't read embedded WOFF2, so it is given the bundled
+faces directly, registered under the family name the SVG uses; system fonts
+are loaded only for titles and emoji. The MCP server's previews come out of
+the same code.
+
+## Secrets (`src/secrets.rs`)
+
+The MCP server checks each recording for credentials in known formats. It
+searches the visible text, the raw stream (window titles and links hide in
+escape sequences), and every rendered screen, since a program that redraws
+with cursor movement never emits a token in one piece. `edit` masks with the
+same visible-text pass.
+
 ## Testing
 
 - **Unit tests** live next to the code (theme parsing, 256-colour cube math,
@@ -101,6 +132,10 @@ Two constraints discovered the hard way:
   `UPDATE_GOLDEN=1 cargo test --test golden`.
 - **PTY integration tests** (`tests/pty.rs`) spawn real commands and assert
   on captured colour and timeout enforcement.
+- **Session tests** (`tests/session.rs`) drive the recorder directly:
+  waiting, input, time limits, and stopping programs that refuse to stop.
+- **MCP tests** (`tests/mcp.rs`) start the real binary and speak JSON-RPC to
+  it, as a client would.
 - **Visual sweep**: `./scripts/gallery.sh` renders all fixtures × themes
   into `gallery.html`. For spot checks use headless Chrome — Quick Look
   does not load embedded WOFF2.

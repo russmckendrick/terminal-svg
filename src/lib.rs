@@ -7,8 +7,13 @@ pub mod edit;
 pub mod editor;
 pub mod embed;
 pub mod font;
+pub mod library;
+#[cfg(feature = "mcp")]
+pub mod mcp;
 pub mod options;
 pub mod pipeline;
+pub mod png;
 pub mod render;
+pub mod secrets;
 pub mod term;
 pub mod theme;

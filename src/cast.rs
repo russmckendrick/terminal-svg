@@ -298,6 +298,13 @@ impl<W: Write> CastWriter<W> {
         Ok(())
     }
 
+    /// Push buffered events to disk now, so the file can be followed while
+    /// it is being recorded and nothing is lost if the process is killed.
+    pub fn flush(&mut self) -> Result<()> {
+        self.out.flush()?;
+        Ok(())
+    }
+
     /// Flush buffered events; recordings survive even if rendering fails.
     pub fn finish(mut self) -> Result<()> {
         self.out.flush()?;

@@ -28,4 +28,5 @@
 - Font subsetting must stay on `allsorts` with `CmapTarget::Unicode` — typst's `subsetter` crate strips the cmap table and browsers reject the result.
 - Underline/strikethrough are drawn `<line>` elements on purpose; CSS `text-decoration` is inconsistent across SVG renderers.
 - `tests/fixtures/*.ansi` are frozen; edit `scripts/make-fixtures.sh` and rerun it only when adding a fixture, then regenerate goldens.
+- `terminal-svg mcp` speaks JSON-RPC on stdout: nothing it calls may `println!`. Tool descriptions and parameter doc comments in `src/mcp/mod.rs` are what the model reads, so treat them like help text.
 - `assets/fonts/*.ttf` must exist before building (build.rs bakes them in); they're vendored, don't re-download unless updating the font version.

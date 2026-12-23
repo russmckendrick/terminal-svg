@@ -73,6 +73,17 @@ pub fn apply(header: &mut Header, events: &mut Vec<Event>, ops: &EditOps) -> Res
             &patterns,
             |data| matches!(data, EventData::Other { code, .. } if code == "i"),
         );
+        // The title is often the command line, arguments and all.
+        if let Some(title) = &mut header.title {
+            for re in &patterns {
+                stats.redactions += re.find_iter(title).count();
+                *title = re
+                    .replace_all(title, |c: &regex_lite::Captures| {
+                        "*".repeat(c[0].chars().count())
+                    })
+                    .into_owned();
+            }
+        }
     }
 
     if let Some(max_pause) = ops.max_pause {
@@ -95,10 +106,117 @@ pub fn apply(header: &mut Header, events: &mut Vec<Event>, ops: &EditOps) -> Res
 }
 
 /// Redact regex matches across the concatenation of all events selected
-/// by `select`, mapping match ranges back through per-event boundaries so
-/// a secret split across events is still caught. Masked characters become
-/// `*`, one per character, preserving layout and timing.
+/// by `select`, first on the raw stream and then on its visible text, so a
+/// secret with colour changes inside it is caught too. Masked characters
+/// become `*`, one per character, preserving layout and timing.
 fn redact_stream(
+    events: &mut [Event],
+    patterns: &[Regex],
+    select: impl Fn(&EventData) -> bool,
+) -> usize {
+    redact_raw(events, patterns, &select) + redact_visible(events, patterns, &select)
+}
+
+/// The printable text of a stream of events, escape sequences removed,
+/// with the way back to where each character came from.
+pub(crate) struct VisibleText {
+    pub text: String,
+    /// (offset in `text`, event index, offset in that event), per char.
+    origins: Vec<(usize, usize, usize)>,
+}
+
+impl VisibleText {
+    pub fn collect(events: &[Event], select: impl Fn(&EventData) -> bool) -> Self {
+        /// Where in an escape sequence the stream is; sequences can span
+        /// events, so this outlives each one.
+        enum At {
+            Text,
+            Escape,
+            /// `ESC [` up to its final byte.
+            Control,
+            /// OSC, DCS and friends, up to BEL or ST.
+            String,
+            StringEscape,
+        }
+
+        let mut out = Self {
+            text: String::new(),
+            origins: Vec::new(),
+        };
+        let mut at = At::Text;
+        for (index, event) in events.iter().enumerate().filter(|(_, e)| select(&e.data)) {
+            for (offset, c) in event_text(&event.data).char_indices() {
+                at = match (at, c) {
+                    (At::String, '\x1b') => At::StringEscape,
+                    (At::String, '\x07') => At::Text,
+                    (At::String, _) => At::String,
+                    (At::StringEscape, '\\') => At::Text,
+                    (_, '\x1b') => At::Escape,
+                    (At::StringEscape, _) => At::String,
+                    (At::Escape, '[') => At::Control,
+                    (At::Escape, ']' | 'P' | 'X' | '^' | '_') => At::String,
+                    // Intermediate bytes, as in ESC ( B.
+                    (At::Escape, ' '..='/') => At::Escape,
+                    (At::Escape, _) => At::Text,
+                    (At::Control, '\x40'..='\x7e') => At::Text,
+                    (At::Control, _) => At::Control,
+                    (At::Text, c) => {
+                        if !c.is_control() || matches!(c, '\r' | '\n' | '\t') {
+                            out.origins.push((out.text.len(), index, offset));
+                            out.text.push(c);
+                        }
+                        At::Text
+                    }
+                };
+            }
+        }
+        out
+    }
+
+    /// The event that wrote the character at this offset.
+    pub fn event_at(&self, offset: usize) -> usize {
+        let i = self.origins.partition_point(|o| o.0 <= offset);
+        self.origins[i - 1].1
+    }
+}
+
+fn redact_visible(
+    events: &mut [Event],
+    patterns: &[Regex],
+    select: impl Fn(&EventData) -> bool,
+) -> usize {
+    let visible = VisibleText::collect(events, select);
+    let mut masked = std::collections::BTreeSet::new();
+    let mut count = 0;
+    for m in patterns.iter().flat_map(|re| re.find_iter(&visible.text)) {
+        count += 1;
+        let from = visible.origins.partition_point(|o| o.0 < m.start());
+        let to = visible.origins.partition_point(|o| o.0 < m.end());
+        masked.extend(visible.origins[from..to].iter().map(|o| (o.1, o.2)));
+    }
+
+    let mut touched: Vec<usize> = masked.iter().map(|m| m.0).collect();
+    touched.dedup();
+    for index in touched {
+        let text = event_text(&events[index].data)
+            .char_indices()
+            .map(|(offset, c)| {
+                // Line breaks and tabs hold the layout together.
+                if masked.contains(&(index, offset)) && !c.is_control() {
+                    '*'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        set_event_text(&mut events[index].data, text);
+    }
+    count
+}
+
+/// Mask matches in the raw stream, mapping ranges back through per-event
+/// boundaries so a secret split across events is still caught.
+fn redact_raw(
     events: &mut [Event],
     patterns: &[Regex],
     select: impl Fn(&EventData) -> bool,
@@ -149,7 +267,11 @@ fn redact_stream(
                 continue;
             }
             masked.push_str(&text[cursor..start]);
-            masked.extend(text[start..end].chars().map(|_| '*'));
+            // Line breaks and tabs hold the layout together.
+            masked.extend(text[start..end].chars().map(|c| match c {
+                '\r' | '\n' | '\t' => c,
+                _ => '*',
+            }));
             cursor = end;
         }
         if cursor == 0 {
@@ -271,6 +393,21 @@ mod tests {
         apply(&mut h, &mut events, &ops).unwrap();
         // Six characters masked as six asterisks.
         assert_eq!(output_text(&events[0]), "pw: ****** end");
+    }
+
+    #[test]
+    fn redaction_keeps_line_breaks_and_covers_the_title() {
+        let mut h = header();
+        h.title = Some("login --key abc123".into());
+        let mut events = vec![out(0.0, "key: abc\r\n123 ok")];
+        let ops = EditOps {
+            redact: vec![r"abc\s*123".into()],
+            ..Default::default()
+        };
+        let stats = apply(&mut h, &mut events, &ops).unwrap();
+        assert_eq!(output_text(&events[0]), "key: ***\r\n*** ok");
+        assert_eq!(h.title.as_deref(), Some("login --key ******"));
+        assert_eq!(stats.redactions, 2);
     }
 
     #[test]
