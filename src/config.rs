@@ -71,6 +71,41 @@ impl Config {
     }
 }
 
+/// Point the `library` key of a config file at another folder, leaving the
+/// rest of the file, comments included, as it was.
+pub fn set_library(path: &Path, folder: &Path) -> Result<()> {
+    let old = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).with_context(|| format!("failed to read {}", path.display())),
+    };
+    let line = format!(
+        "library = {}",
+        toml::Value::from(folder.to_string_lossy().as_ref())
+    );
+    let is_key = |l: &&str| {
+        l.trim_start()
+            .strip_prefix("library")
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    };
+    let new = if old.lines().any(|l| is_key(&l)) {
+        old.lines()
+            .map(|l| if is_key(&l) { line.as_str() } else { l })
+            .collect::<Vec<_>>()
+            .join("\n")
+            + "\n"
+    } else {
+        // At the top, where no table can claim it.
+        format!("{line}\n{old}")
+    };
+    // Never write a file that would stop the next run.
+    toml::from_str::<Config>(&new).context("the config file would no longer parse")?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    crate::document::write_atomically(path, new.as_bytes())
+}
+
 /// The default config location: `$XDG_CONFIG_HOME/terminal-svg/config.toml`,
 /// falling back to `~/.config/terminal-svg/config.toml`.
 pub fn default_path() -> Option<PathBuf> {
@@ -110,6 +145,7 @@ pub fn apply(cli: &mut Cli, matches: &clap::ArgMatches, config: &Config) -> Resu
                 .expect("rec subcommand parsed");
             apply_style(&mut rec.style, &mut rec.anim, m, config)
         }
+        #[cfg(feature = "editor")]
         Some(Sub::Editor(editor)) => {
             let m = matches
                 .subcommand_matches("editor")
@@ -119,6 +155,8 @@ pub fn apply(cli: &mut Cli, matches: &clap::ArgMatches, config: &Config) -> Resu
         // These have no render flags to default (mcp reads the config
         // directly).
         Some(Sub::Extract(_) | Sub::Edit(_)) => Ok(()),
+        #[cfg(all(feature = "app", target_os = "macos"))]
+        Some(Sub::App(_)) => Ok(()),
         #[cfg(feature = "mcp")]
         Some(Sub::Mcp(_)) => Ok(()),
         None => apply_style(&mut cli.style, &mut cli.anim, matches, config),
@@ -341,6 +379,23 @@ mod tests {
             cli.style.dual_themes(),
             Some(("github-light", "github-dark"))
         );
+    }
+
+    #[test]
+    fn library_changes_leave_the_rest_alone() {
+        let path = std::env::temp_dir().join(format!("tsvg-config-{}.toml", std::process::id()));
+        std::fs::write(&path, "# mine\ntheme = \"nord\"\n").unwrap();
+        set_library(&path, Path::new("/a \"b\"/c")).unwrap();
+        set_library(&path, Path::new("/recordings")).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            text,
+            "library = \"/recordings\"\n# mine\ntheme = \"nord\"\n"
+        );
+        std::fs::write(&path, "nonsense = 1\n").unwrap();
+        assert!(set_library(&path, Path::new("/x")).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "nonsense = 1\n");
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

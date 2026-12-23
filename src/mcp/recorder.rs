@@ -2,19 +2,20 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 
-use super::studio::{
-    FIX_BY_EDITING, shell_command, terminal_size, warn_about_secrets, working_dir,
-};
+use super::studio::{FIX_BY_EDITING, terminal_size, warn_about_secrets, working_dir};
 use super::{RecordInputParams, RecordStartParams, RecordStopParams};
 use crate::capture::keys;
 use crate::capture::session::{Baseline, Session, SessionOptions, Waited, new_header};
+use crate::capture::shell_command;
 use crate::cast;
 use crate::library::Library;
+use crate::live::{Beacon, Info, Step};
 use crate::options::RenderOptions;
 use crate::theme::{self, Rgb};
 
@@ -31,8 +32,52 @@ const LONGEST_TYPING: Duration = Duration::from_secs(6);
 
 struct Live {
     session: Session,
+    /// Tells the app what is going on. None once it has gone out.
+    beacon: Mutex<Option<Beacon>>,
+    /// The user pressed Stop in the app.
+    stopped_by_user: AtomicBool,
     name: String,
     path: PathBuf,
+}
+
+impl Live {
+    fn note(&self, step: Step) {
+        if let Some(beacon) = self.beacon.lock().unwrap().as_ref() {
+            beacon.note(&step);
+        }
+    }
+
+    /// Whether the app has asked for this to stop.
+    fn stop_requested(&self) -> bool {
+        let beacon = self.beacon.lock().unwrap();
+        beacon.as_ref().is_some_and(Beacon::stop_requested)
+    }
+
+    fn ended_because(&self) -> String {
+        if self.stopped_by_user.load(Ordering::Relaxed) {
+            return "The user stopped this recording in the Terminal SVG app. Ask them before \
+                    starting another. Call record_stop to save it."
+                .into();
+        }
+        ended_because(&self.session)
+    }
+}
+
+/// Watch for the app's Stop button until the session is over.
+fn watch_for_stop(live: Weak<Live>) {
+    loop {
+        std::thread::sleep(Duration::from_millis(200));
+        let Some(live) = live.upgrade() else { return };
+        let ended = live.session.has_ended();
+        if !ended && live.stop_requested() {
+            live.stopped_by_user.store(true, Ordering::Relaxed);
+            let _ = live.session.finish();
+        }
+        if ended || live.session.has_ended() {
+            live.beacon.lock().unwrap().take();
+            return;
+        }
+    }
 }
 
 pub struct Recorder {
@@ -67,7 +112,7 @@ impl Recorder {
 
         let mut header = new_header(cols, rows, p.command.clone());
         if let Some(env) = &mut header.env {
-            env.insert("TERMINAL_SVG_SOURCE".into(), "mcp".into());
+            env.insert(crate::library::FROM_AI.into(), "mcp".into());
         }
         let wanted = p.name.as_deref().or(p.command.as_deref());
         let (name, path) = self.library.claim(wanted.unwrap_or("recording"))?;
@@ -75,7 +120,7 @@ impl Recorder {
             &path,
             SessionOptions {
                 command: shell_command(p.command.as_deref()),
-                cwd: Some(cwd),
+                cwd: Some(cwd.clone()),
                 header,
                 answer_queries: Some(self.colors),
                 time_limit: Some(Duration::from_secs(limit)),
@@ -90,12 +135,24 @@ impl Recorder {
             }
         };
 
+        // The app is a spectator: recording goes on without it.
+        let info = Info {
+            pid: std::process::id(),
+            cols,
+            rows,
+            command: p.command,
+            cwd,
+        };
         let id = new_id();
         let live = Arc::new(Live {
             session,
+            beacon: Mutex::new(Beacon::light(&path, &info).ok()),
+            stopped_by_user: AtomicBool::new(false),
             name,
             path,
         });
+        let watched = Arc::downgrade(&live);
+        std::thread::spawn(move || watch_for_stop(watched));
         self.sessions
             .lock()
             .unwrap()
@@ -136,7 +193,7 @@ impl Recorder {
             keys::encode(key, false)?;
         }
         if session.has_ended() {
-            bail!("{}", ended_because(session));
+            bail!("{}", live.ended_because());
         }
 
         // What's on screen before the keys go in is old news. Typed text
@@ -148,6 +205,7 @@ impl Recorder {
             session.baseline()
         };
         if !text.is_empty() {
+            live.note(Step::Typed(text.clone()));
             type_text(session, &text, p.instant)?;
             if !presses.is_empty() {
                 let (echo, most) = (Duration::from_millis(80), Duration::from_millis(500));
@@ -158,6 +216,9 @@ impl Recorder {
                 }
             }
         }
+        if !presses.is_empty() {
+            live.note(Step::Pressed(presses.join(", ")));
+        }
         for (i, key) in presses.iter().enumerate() {
             if i > 0 {
                 // Menus redraw between presses; let the viewer see it.
@@ -167,15 +228,19 @@ impl Recorder {
         }
 
         let wait_for = p.wait_for.as_deref().filter(|t| !t.is_empty());
+        if let Some(text) = wait_for {
+            live.note(Step::WaitingFor(text.to_string()));
+        }
         let waited = session.wait(wait_for, &before, QUIET, timeout);
         if waited == Waited::Matched {
+            live.note(Step::Saw(wait_for.unwrap_or_default().to_string()));
             // Let the rest of that screen arrive before reading it.
             let (rest, most) = (Duration::from_millis(150), Duration::from_secs(1));
             session.wait(None, &Baseline::default(), rest, most);
         }
         let status = match (waited, wait_for) {
             (Waited::Matched, Some(text)) => format!("{text:?} appeared."),
-            (Waited::Ended, _) => ended_because(session),
+            (Waited::Ended, _) => live.ended_because(),
             (Waited::TimedOut, Some(text)) => format!(
                 "{text:?} had not appeared after {} seconds. The session is still running.",
                 timeout.as_secs()
@@ -196,6 +261,7 @@ impl Recorder {
             .remove(&p.session)
             .with_context(|| unknown_session(&p.session))?;
         let finished = live.session.finish();
+        live.beacon.lock().unwrap().take();
         if p.discard {
             std::fs::remove_file(&live.path)?;
             return Ok(format!("Discarded {:?}.", live.name));
@@ -228,7 +294,10 @@ impl Recorder {
         let open: Vec<_> = self.sessions.lock().unwrap().drain().collect();
         std::thread::scope(|scope| {
             for (_, live) in &open {
-                scope.spawn(|| live.session.finish());
+                scope.spawn(|| {
+                    let _ = live.session.finish();
+                    live.beacon.lock().unwrap().take();
+                });
             }
         });
     }

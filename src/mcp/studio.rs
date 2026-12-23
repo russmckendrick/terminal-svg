@@ -11,7 +11,7 @@ use rmcp::schemars;
 use serde::Deserialize;
 
 use super::{CaptureParams, EditParams, ListParams, RenderParams, Reply};
-use crate::capture::pty;
+use crate::capture::{pty, shell_command};
 use crate::cast::{self, Event, EventData, Header};
 use crate::edit::{self, EditOps};
 use crate::embed::{self, EmbeddedSource, SourceKind};
@@ -488,23 +488,6 @@ pub fn warn_about_secrets(header: &Header, events: &[Event], fix: &str) -> Strin
 
 pub const FIX_BY_EDITING: &str = "call edit with redact_secrets and render the copy";
 const FIX_BY_REPEATING: &str = "capture it again without them";
-
-/// The user's login shell, so the `PATH` is theirs even when the client was
-/// started from the Dock — running `command`, or open for typing.
-pub fn shell_command(command: Option<&str>) -> Vec<String> {
-    if cfg!(windows) {
-        let shell = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".into());
-        return match command {
-            Some(c) => vec![shell, "/C".into(), c.into()],
-            None => vec![shell],
-        };
-    }
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
-    match command {
-        Some(c) => vec![shell, "-l".into(), "-c".into(), c.into()],
-        None => vec![shell, "-l".into()],
-    }
-}
 
 pub fn terminal_size(cols: Option<u16>, rows: Option<u16>) -> Result<(u16, u16)> {
     let (cols, rows) = (cols.unwrap_or(80), rows.unwrap_or(24));

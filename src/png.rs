@@ -29,6 +29,11 @@ pub enum Size {
 
 /// Rasterize an SVG written by this crate.
 pub fn from_svg(svg: &str, size: Size) -> Result<Vec<u8>> {
+    Ok(pixels(svg, size)?.encode_png()?)
+}
+
+/// The same, as premultiplied RGBA pixels.
+pub fn pixels(svg: &str, size: Size) -> Result<tiny_skia::Pixmap> {
     if svg.contains("prefers-color-scheme") {
         bail!("a PNG holds one theme; use --theme instead of --theme-light/--theme-dark");
     }
@@ -61,7 +66,7 @@ pub fn from_svg(svg: &str, size: Size) -> Result<Vec<u8>> {
     let mut pixmap = tiny_skia::Pixmap::new(side(w), side(h)).context("the image is too large")?;
     let transform = tiny_skia::Transform::from_scale(scale, scale);
     resvg::render(&tree, transform, &mut pixmap.as_mut());
-    Ok(pixmap.encode_png()?)
+    Ok(pixmap)
 }
 
 /// The bundled faces plus the system's, for titles and emoji. Scanning the

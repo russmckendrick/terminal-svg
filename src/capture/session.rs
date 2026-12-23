@@ -112,6 +112,12 @@ struct State {
     term: Interpreter,
     decoder: Utf8Decoder,
     last_output: Instant,
+    /// Counts changes to the screen, so a viewer knows when to redraw.
+    revision: u64,
+    modes: Modes,
+    /// Recorded time stands still while paused.
+    paused_at: Option<Instant>,
+    paused_for: Duration,
     /// The PTY reached end of file: no more output will come.
     drained: bool,
     exit_code: Option<u32>,
@@ -195,6 +201,10 @@ impl Session {
                 term: Interpreter::with_scrollback(cols as usize, rows as usize, SCROLLBACK),
                 decoder: Utf8Decoder::default(),
                 last_output: start,
+                revision: 0,
+                modes: Modes::default(),
+                paused_at: None,
+                paused_for: Duration::ZERO,
                 drained: false,
                 exit_code: None,
                 hit_time_limit: false,
@@ -232,7 +242,7 @@ impl Session {
                     None => Ok(()),
                 };
                 let mut state = pump.lock();
-                let time = pump.start.elapsed().as_secs_f64();
+                let time = state.clock(pump.start).as_secs_f64();
                 if let Err(e) = hooked.and_then(|_| state.record(time, &buf[..n], &mut queries)) {
                     state.error.get_or_insert(e);
                     break;
@@ -272,14 +282,59 @@ impl Session {
         }
         let mut state = self.inner.lock();
         state.term.resize(cols as usize, rows as usize);
-        let time = self.elapsed().as_secs_f64();
+        state.revision += 1;
+        let time = state.clock(self.inner.start).as_secs_f64();
         if let Some(cast) = &mut state.cast {
             let _ = cast.resize(time, cols, rows).and_then(|_| cast.flush());
         }
     }
 
+    /// How long the recording is so far, pauses left out.
     pub fn elapsed(&self) -> Duration {
-        self.inner.start.elapsed()
+        self.inner.lock().clock(self.inner.start)
+    }
+
+    /// Stop or restart the clock. The program keeps running, and whatever
+    /// it prints meanwhile is recorded at the moment of the pause, so the
+    /// replay still ends up with the right screen.
+    pub fn set_paused(&self, paused: bool) {
+        let mut state = self.inner.lock();
+        match (paused, state.paused_at) {
+            (true, None) => state.paused_at = Some(Instant::now()),
+            (false, Some(since)) => {
+                state.paused_for += since.elapsed();
+                state.paused_at = None;
+            }
+            _ => {}
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.inner.lock().paused_at.is_some()
+    }
+
+    /// Set a mark at this moment, a standard asciicast marker.
+    pub fn mark(&self, label: &str) -> Result<()> {
+        let mut state = self.inner.lock();
+        let time = state.clock(self.inner.start).as_secs_f64();
+        let cast = state.cast.as_mut().context("the session has ended")?;
+        cast.mark(time, label)?;
+        cast.flush()
+    }
+
+    /// Goes up whenever the screen may have changed.
+    pub fn revision(&self) -> u64 {
+        self.inner.lock().revision
+    }
+
+    /// Look at the terminal. Output waits meanwhile, so be quick.
+    pub fn with_terminal<R>(&self, look: impl FnOnce(&Interpreter) -> R) -> R {
+        look(&self.inner.lock().term)
+    }
+
+    /// Input the program has asked to be told about.
+    pub fn modes(&self) -> Modes {
+        self.inner.lock().modes.clone()
     }
 
     /// The visible screen as plain text.
@@ -409,7 +464,7 @@ impl Inner {
             return Err(e);
         }
         closed?;
-        Ok(self.start.elapsed())
+        Ok(self.lock().clock(self.start))
     }
 
     fn stop_program(&self) {
@@ -460,12 +515,21 @@ impl State {
         self.exit_code.is_some() && self.drained || self.cast.is_none()
     }
 
+    fn clock(&self, start: Instant) -> Duration {
+        self.paused_at
+            .unwrap_or_else(Instant::now)
+            .duration_since(start)
+            .saturating_sub(self.paused_for)
+    }
+
     fn record(&mut self, time: f64, data: &[u8], queries: &mut Option<Queries>) -> Result<()> {
         self.last_output = Instant::now();
+        self.revision += 1;
         let text = self.decoder.decode(data);
         if text.is_empty() {
             return Ok(());
         }
+        self.modes.feed(&text);
         match queries {
             Some(q) => q.feed(&text, &mut self.term),
             None => self.term.feed(&text),
@@ -521,6 +585,87 @@ impl Utf8Decoder {
         let text = String::from_utf8_lossy(&self.partial).into_owned();
         self.partial = rest;
         text
+    }
+}
+
+/// Input modes a program can switch on (DECSET), which the terminal has to
+/// respect when it sends pastes and mouse events.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Modes {
+    /// Wrap pasted text so it isn't taken for typing.
+    pub bracketed_paste: bool,
+    /// Report clicks and the wheel.
+    pub mouse: bool,
+    /// Report movement with a button held as well.
+    pub mouse_drag: bool,
+    /// Mouse reports use the SGR form, the only one sent here.
+    pub mouse_sgr: bool,
+    /// The start of a sequence cut off by the end of a read.
+    tail: String,
+}
+
+impl Modes {
+    fn feed(&mut self, data: &str) {
+        let text = std::mem::take(&mut self.tail) + data;
+        let mut rest = &text[..];
+        while let Some(at) = rest.find('\x1b') {
+            rest = &rest[at..];
+            let Some(body) = rest.strip_prefix("\x1b[?") else {
+                if "\x1b[?".starts_with(rest) {
+                    self.tail = rest.to_string();
+                    return;
+                }
+                rest = &rest[1..];
+                continue;
+            };
+            let end = body.find(|c: char| !c.is_ascii_digit() && c != ';');
+            let Some(end) = end else {
+                self.tail = rest.to_string();
+                return;
+            };
+            let on = match body.as_bytes()[end] {
+                b'h' => true,
+                b'l' => false,
+                _ => {
+                    rest = &body[end..];
+                    continue;
+                }
+            };
+            for mode in body[..end].split(';') {
+                match mode {
+                    "1000" => self.mouse = on,
+                    "1002" | "1003" => (self.mouse, self.mouse_drag) = (on, on),
+                    "1006" => self.mouse_sgr = on,
+                    "2004" => self.bracketed_paste = on,
+                    _ => {}
+                }
+            }
+            rest = &body[end..];
+        }
+    }
+
+    /// The bytes for pasting `text`.
+    pub fn paste(&self, text: &str) -> Vec<u8> {
+        let text = text.replace("\r\n", "\r").replace('\n', "\r");
+        if self.bracketed_paste {
+            // A paste must not be able to end its own brackets.
+            let text = text.replace('\x1b', "");
+            format!("\x1b[200~{text}\x1b[201~").into_bytes()
+        } else {
+            text.into_bytes()
+        }
+    }
+
+    /// The report for a mouse event at a cell, or None when the program
+    /// doesn't want it. Buttons: 0 left, 1 middle, 2 right, 64 and 65 the
+    /// wheel up and down; add 32 for movement.
+    pub fn mouse(&self, button: u8, (col, row): (usize, usize), down: bool) -> Option<Vec<u8>> {
+        let moving = (32..64).contains(&button);
+        if !self.mouse_sgr || !self.mouse || (moving && !self.mouse_drag) {
+            return None;
+        }
+        let end = if down { 'M' } else { 'm' };
+        Some(format!("\x1b[<{button};{};{}{end}", col + 1, row + 1).into_bytes())
     }
 }
 
@@ -624,6 +769,23 @@ mod tests {
         // Invalid, then a character cut in half: the half is still held.
         let first = d.decode(b"\xff\xe2\x9c");
         assert_eq!(first + &d.decode(b"\x93"), "\u{fffd}✓");
+    }
+
+    #[test]
+    fn modes_follow_the_program() {
+        let mut m = Modes::default();
+        assert_eq!(m.mouse(0, (0, 0), true), None);
+        assert_eq!(m.paste("a\nb"), b"a\rb");
+        // vim's opening, cut up by reads.
+        for part in ["\x1b[?1049h\x1b", "[?200", "4h\x1b[?1002;1006h", "\x1b[2J"] {
+            m.feed(part);
+        }
+        assert!(m.bracketed_paste && m.mouse_drag);
+        assert_eq!(m.paste("a\x1b[201~\n"), b"\x1b[200~a[201~\r\x1b[201~");
+        assert_eq!(m.mouse(0, (4, 2), true).unwrap(), b"\x1b[<0;5;3M");
+        assert_eq!(m.mouse(0, (4, 2), false).unwrap(), b"\x1b[<0;5;3m");
+        m.feed("\x1b[?1002l\x1b[?2004l");
+        assert!(!m.mouse && !m.bracketed_paste);
     }
 
     fn queries() -> (Queries, Interpreter) {

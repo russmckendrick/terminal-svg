@@ -1,6 +1,6 @@
 //! Named keys to the bytes a terminal sends for them.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 /// Encode one key name, e.g. `Enter`, `Down`, `Ctrl+C`, `Alt+b`, `F5`, or a
 /// single character. `app_cursor` is the terminal's application cursor mode,
@@ -17,7 +17,9 @@ pub fn encode(name: &str, app_cursor: bool) -> Result<Vec<u8>> {
         .or_else(|| lower.strip_prefix("ctrl-"))
         .or_else(|| lower.strip_prefix("c-"))
     {
-        return control(rest).ok_or_else(|| unknown(name));
+        return control(rest)
+            .or_else(|| special(rest, modifier(false, false, true), app_cursor))
+            .ok_or_else(|| unknown(name));
     }
     if lower.starts_with("alt+") || lower.starts_with("alt-") {
         // Alt keeps the case of its letter: Alt+B and Alt+b differ.
@@ -26,42 +28,75 @@ pub fn encode(name: &str, app_cursor: bool) -> Result<Vec<u8>> {
         return Ok(bytes);
     }
 
-    let arrow = |c: char| format!("\x1b{}{c}", if app_cursor { 'O' } else { '[' });
-    let text = match lower.as_str() {
-        "enter" | "return" => "\r".to_string(),
-        "tab" => "\t".into(),
-        "shift+tab" | "backtab" => "\x1b[Z".into(),
-        "escape" | "esc" => "\x1b".into(),
-        "space" => " ".into(),
-        "backspace" => "\x7f".into(),
-        "delete" => "\x1b[3~".into(),
-        "insert" => "\x1b[2~".into(),
-        "up" => arrow('A'),
-        "down" => arrow('B'),
-        "right" => arrow('C'),
-        "left" => arrow('D'),
-        "home" => arrow('H'),
-        "end" => arrow('F'),
-        "pageup" => "\x1b[5~".into(),
-        "pagedown" => "\x1b[6~".into(),
-        "f1" => "\x1bOP".into(),
-        "f2" => "\x1bOQ".into(),
-        "f3" => "\x1bOR".into(),
-        "f4" => "\x1bOS".into(),
-        "f5" => "\x1b[15~".into(),
-        "f6" => "\x1b[17~".into(),
-        "f7" => "\x1b[18~".into(),
-        "f8" => "\x1b[19~".into(),
-        "f9" => "\x1b[20~".into(),
-        "f10" => "\x1b[21~".into(),
-        "f11" => "\x1b[23~".into(),
-        "f12" => "\x1b[24~".into(),
-        _ => bail!(unknown(name)),
+    let (modifier, key) = match lower.strip_prefix("shift+") {
+        Some(key) => (Some(2), key),
+        None => (None, lower.as_str()),
     };
-    Ok(text.into_bytes())
+    if (modifier, key) == (Some(2), "tab") || key == "backtab" {
+        return Ok(b"\x1b[Z".to_vec());
+    }
+    special(key, modifier, app_cursor).ok_or_else(|| unknown(name))
 }
 
-fn control(key: &str) -> Option<Vec<u8>> {
+/// Shift, Alt and Ctrl held with a key that isn't a character, in the form
+/// xterm sends: 1 plus 1, 2 and 4 for each. None when none is held.
+pub fn modifier(shift: bool, alt: bool, control: bool) -> Option<u8> {
+    let sum = shift as u8 + 2 * alt as u8 + 4 * control as u8;
+    (sum > 0).then_some(1 + sum)
+}
+
+/// Encode a key that isn't a character, by its lowercase name.
+pub fn special(key: &str, modifier: Option<u8>, app_cursor: bool) -> Option<Vec<u8>> {
+    let cursor = |c: char| match modifier {
+        Some(m) => format!("\x1b[1;{m}{c}"),
+        None if app_cursor => format!("\x1bO{c}"),
+        None => format!("\x1b[{c}"),
+    };
+    let numbered = |n: u8| match modifier {
+        Some(m) => format!("\x1b[{n};{m}~"),
+        None => format!("\x1b[{n}~"),
+    };
+    let function = |c: char| match modifier {
+        Some(m) => format!("\x1b[1;{m}{c}"),
+        None => format!("\x1bO{c}"),
+    };
+    Some(
+        match key {
+            "enter" | "return" => "\r".to_string(),
+            "tab" => "\t".into(),
+            "escape" | "esc" => "\x1b".into(),
+            "space" => " ".into(),
+            "backspace" => "\x7f".into(),
+            "insert" => numbered(2),
+            "delete" => numbered(3),
+            "pageup" => numbered(5),
+            "pagedown" => numbered(6),
+            "up" => cursor('A'),
+            "down" => cursor('B'),
+            "right" => cursor('C'),
+            "left" => cursor('D'),
+            "home" => cursor('H'),
+            "end" => cursor('F'),
+            "f1" => function('P'),
+            "f2" => function('Q'),
+            "f3" => function('R'),
+            "f4" => function('S'),
+            "f5" => numbered(15),
+            "f6" => numbered(17),
+            "f7" => numbered(18),
+            "f8" => numbered(19),
+            "f9" => numbered(20),
+            "f10" => numbered(21),
+            "f11" => numbered(23),
+            "f12" => numbered(24),
+            _ => return None,
+        }
+        .into_bytes(),
+    )
+}
+
+/// The control character for a key, by its lowercase name.
+pub fn control(key: &str) -> Option<Vec<u8>> {
     let mut chars = key.chars();
     let byte = match (key, chars.next(), chars.next()) {
         ("space" | "@", ..) => 0,
@@ -117,9 +152,19 @@ mod tests {
     }
 
     #[test]
+    fn modified_cursor_keys_use_xterm_numbers() {
+        assert_eq!(key("Shift+Up"), b"\x1b[1;2A");
+        assert_eq!(key("Ctrl+Right"), b"\x1b[1;5C");
+        assert_eq!(key("Shift+F5"), b"\x1b[15;2~");
+        assert_eq!(modifier(true, true, false), Some(4));
+        // A modifier always uses the long form, whatever the cursor mode.
+        assert_eq!(encode("Shift+Up", true).unwrap(), b"\x1b[1;2A");
+    }
+
+    #[test]
     fn unknown_keys_explain_themselves() {
         let err = encode("Hyper+Q", false).unwrap_err().to_string();
         assert!(err.contains("Hyper+Q") && err.contains("PageDown"), "{err}");
-        assert!(encode("Ctrl+Enter", false).is_err());
+        assert!(encode("Ctrl+Nope", false).is_err());
     }
 }

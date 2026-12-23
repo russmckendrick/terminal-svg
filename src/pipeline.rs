@@ -274,32 +274,13 @@ fn render_cast(
         );
     }
 
-    let osc_title = {
-        let mut all = String::new();
-        for event in events {
-            if let cast::EventData::Output(data) = &event.data {
-                all.push_str(data);
-            }
-        }
-        best_osc_title(&all)
-    };
-    let title = resolve_title(opts, [header.title.clone(), osc_title]);
-
-    let anim_opts = anim::AnimOptions {
-        idle_time_limit: opts.idle_time_limit,
-        speed: opts.speed(),
-        from: opts.from,
-        to: opts.to,
-    };
-    let mut animation = anim::build_frames(header, events, &anim_opts);
+    let title = cast_title(header, events, opts);
+    let mut animation = anim::build_frames(header, events, &anim_options(opts));
 
     let (font_family, font_faces) = if opts.no_font_embed {
         (referenced_family(opts), None)
     } else {
-        let covered = font::subset::coverage(font::assets::regular())?;
-        for frame in &mut animation.frames {
-            frame.screen.split_uncovered(&covered);
-        }
+        isolate_uncovered(&mut animation)?;
         let faces = embedded_faces(animation.frames.iter().map(|f| &f.screen))?;
         (font::EMBEDDED_FONT_STACK.to_string(), faces)
     };
@@ -314,6 +295,81 @@ fn render_cast(
         let theme = load_theme(opts.theme(), header.theme.as_ref())?;
         render::render_animated(&animation, &theme, &config, !opts.no_loop)
     }
+}
+
+fn cast_title(
+    header: &cast::Header,
+    events: &[cast::Event],
+    opts: &RenderOptions,
+) -> Option<String> {
+    let mut all = String::new();
+    for event in events {
+        if let cast::EventData::Output(data) = &event.data {
+            all.push_str(data);
+        }
+    }
+    resolve_title(opts, [header.title.clone(), best_osc_title(&all)])
+}
+
+/// The timing half of the options.
+pub fn anim_options(opts: &RenderOptions) -> anim::AnimOptions {
+    anim::AnimOptions {
+        idle_time_limit: opts.idle_time_limit,
+        speed: opts.speed(),
+        from: opts.from,
+        to: opts.to,
+    }
+}
+
+fn isolate_uncovered(animation: &mut anim::Animation) -> Result<()> {
+    let covered = font::subset::coverage(font::assets::regular())?;
+    for frame in &mut animation.frames {
+        frame.screen.split_uncovered(&covered);
+    }
+    Ok(())
+}
+
+/// What `render_svg` would draw, before it becomes a document: for a
+/// native preview, which paints the same frames itself. Stills and raw
+/// ANSI are a single frame. One theme only; of a dual pair, the dark one.
+pub struct Preview {
+    pub theme: theme::Theme,
+    pub config: render::RenderConfig,
+    pub animation: anim::Animation,
+}
+
+pub fn preview(input: &SourceInput<'_>, opts: &RenderOptions) -> Result<Preview> {
+    let theme_name = opts
+        .dual_themes()
+        .map_or(opts.theme(), |(_, dark)| dark)
+        .to_string();
+    let (theme, title, mut animation) = match input {
+        SourceInput::Cast { header, events } => {
+            let header = &with_grid_override(header, opts);
+            (
+                load_theme(&theme_name, header.theme.as_ref())?,
+                cast_title(header, events, opts),
+                anim::build_frames(header, events, &anim_options(opts)),
+            )
+        }
+        SourceInput::Ansi { bytes } => {
+            let screen = term::interpret(bytes, opts.cols(), opts.rows());
+            let text = String::from_utf8_lossy(bytes);
+            (
+                load_theme(&theme_name, None)?,
+                resolve_title(opts, [best_osc_title(&text), opts.title_fallback.clone()]),
+                anim::Animation::still(screen),
+            )
+        }
+    };
+    isolate_uncovered(&mut animation)?;
+    let mut config = render_config(opts, title, font::EMBEDDED_FONT_STACK.to_string(), None);
+    config.cursor = opts.cursor();
+    Ok(Preview {
+        theme,
+        config,
+        animation,
+    })
 }
 
 fn referenced_family(opts: &RenderOptions) -> String {

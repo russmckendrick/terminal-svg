@@ -8,6 +8,8 @@ use anyhow::{Context, Result, bail};
 
 use crate::cast;
 
+/// Set in the header of a recording an AI assistant made.
+pub const FROM_AI: &str = "TERMINAL_SVG_SOURCE";
 /// Longest name made from a title or command.
 const MAX_NAME: usize = 60;
 
@@ -16,13 +18,17 @@ pub struct Library {
 }
 
 /// One recording, as listed.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Recording {
     pub name: String,
     pub path: PathBuf,
     pub modified: SystemTime,
+    pub bytes: u64,
     pub cols: usize,
     pub rows: usize,
     pub duration: f64,
+    /// Made by an AI assistant through the MCP server.
+    pub from_ai: bool,
 }
 
 /// `$XDG_DATA_HOME/terminal-svg/recordings`, falling back to
@@ -79,6 +85,31 @@ impl Library {
         bail!("no free name for {base:?} in {}", self.dir.display())
     }
 
+    /// Give a recording another name, and the images saved beside it too.
+    /// Returns where it went.
+    pub fn rename(&self, path: &Path, wanted: &str) -> Result<PathBuf> {
+        let name = file_name(wanted);
+        if path.file_stem().is_some_and(|stem| stem == name.as_str()) {
+            return Ok(path.to_path_buf());
+        }
+        let folder = path.parent().context("not a file")?;
+        let taken = |e| folder.join(format!("{name}.{e}")).exists();
+        if ["cast", "svg", "png"].into_iter().any(taken) {
+            bail!("{name:?} is already in use");
+        }
+        let extension = path.extension().unwrap_or_default().to_string_lossy();
+        let renamed = folder.join(format!("{name}.{extension}"));
+        std::fs::rename(path, &renamed)
+            .with_context(|| format!("failed to rename {}", path.display()))?;
+        for extension in ["svg", "png"] {
+            let image = path.with_extension(extension);
+            if image.exists() {
+                std::fs::rename(&image, renamed.with_extension(extension))?;
+            }
+        }
+        Ok(renamed)
+    }
+
     /// Recordings can hold anything that was on screen, so a folder made
     /// here is private to the user. One they made themselves is left alone.
     pub fn create_dir(&self) -> Result<()> {
@@ -114,6 +145,11 @@ impl Library {
     /// Every readable recording, newest first. Files that aren't
     /// asciicasts are skipped; a folder that doesn't exist yet is empty.
     pub fn list(&self) -> Result<Vec<Recording>> {
+        self.relist(&[])
+    }
+
+    /// The same, reading only what changed since `known` was listed.
+    pub fn relist(&self, known: &[Recording]) -> Result<Vec<Recording>> {
         let entries = match std::fs::read_dir(&self.dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -126,12 +162,24 @@ impl Library {
             .map(|entry| entry.path())
             .filter(|path| path.extension().is_some_and(|e| e == "cast"))
             .filter_map(|path| {
+                let metadata = path.metadata().ok()?;
+                let (modified, bytes) = (metadata.modified().ok()?, metadata.len());
+                let same =
+                    |r: &&Recording| r.path == path && (r.modified, r.bytes) == (modified, bytes);
+                if let Some(unchanged) = known.iter().find(same) {
+                    return Some(unchanged.clone());
+                }
                 let (header, events) = cast::read(&path).ok()?;
                 Some(Recording {
                     name: path.file_stem()?.to_string_lossy().into_owned(),
-                    modified: path.metadata().ok()?.modified().ok()?,
+                    modified,
+                    bytes,
                     cols: header.width,
                     rows: header.height,
+                    from_ai: header
+                        .env
+                        .as_ref()
+                        .is_some_and(|env| env.contains_key(FROM_AI)),
                     duration: events.last().map_or(0.0, |e| e.time),
                     path,
                 })
@@ -223,6 +271,19 @@ mod tests {
         let names: Vec<_> = found.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, ["new", "old"]);
         assert_eq!((found[0].duration, found[0].cols), (1.5, 80));
+        std::fs::remove_dir_all(lib.dir()).unwrap();
+    }
+
+    #[test]
+    fn renaming_takes_the_images_along() {
+        let lib = library("rename");
+        let (_, path) = lib.claim("demo").unwrap();
+        std::fs::write(path.with_extension("svg"), "x").unwrap();
+        lib.claim("other").unwrap();
+        assert!(lib.rename(&path, "other").is_err());
+        let to = lib.rename(&path, "a better/name").unwrap();
+        assert!(to.ends_with("a-better-name.cast") && to.exists() && !path.exists());
+        assert!(to.with_extension("svg").exists());
         std::fs::remove_dir_all(lib.dir()).unwrap();
     }
 

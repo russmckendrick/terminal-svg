@@ -8,6 +8,21 @@ use terminal_svg::pipeline::{SourceInput, render_svg};
 use terminal_svg::{capture, cast, config, embed, png, theme};
 
 fn main() -> Result<()> {
+    #[cfg(all(feature = "app", target_os = "macos"))]
+    if opened_from_finder() {
+        // A broken config file must not stop the app from opening.
+        let config = config::load(None).unwrap_or_else(|e| {
+            eprintln!("terminal-svg: ignoring the config file: {e:#}");
+            Default::default()
+        });
+        let args = terminal_svg::cli::AppArgs {
+            input: None,
+            library: None,
+            data: None,
+        };
+        return start_app(args, &config, None);
+    }
+
     let matches = Cli::command().get_matches();
     let mut cli = Cli::from_arg_matches(&matches)?;
 
@@ -33,6 +48,9 @@ fn main() -> Result<()> {
             Sub::Rec(rec) => run_rec(&rec),
             Sub::Extract(args) => run_extract(&args),
             Sub::Edit(args) => run_edit(&args),
+            #[cfg(all(feature = "app", target_os = "macos"))]
+            Sub::App(args) => run_app(args, &file_config, cli.config),
+            #[cfg(feature = "editor")]
             Sub::Editor(mut args) => run_editor(&mut args, &matches),
             #[cfg(feature = "mcp")]
             Sub::Mcp(args) => run_mcp(args, &file_config),
@@ -178,8 +196,92 @@ fn run_mcp(args: terminal_svg::cli::McpArgs, file_config: &config::Config) -> Re
     terminal_svg::mcp::serve(std::path::absolute(library)?, file_config.render_options()?)
 }
 
+/// Set by the app bundle's Info.plist, so only Finder, the Dock and `open`
+/// start it this way. Cleared at once: recorded shells must not inherit it.
+#[cfg(all(feature = "app", target_os = "macos"))]
+fn opened_from_finder() -> bool {
+    const LAUNCH: &str = "TERMINAL_SVG_LAUNCH";
+    let opened = std::env::var_os(LAUNCH).is_some_and(|v| v == "app");
+    // SAFETY: nothing else is running yet to read the environment.
+    unsafe { std::env::remove_var(LAUNCH) };
+    // Finder starts programs without a language, and then nothing recorded
+    // could print an accent. Terminal apps set this for the same reason.
+    let set = |name| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    if opened && !["LC_ALL", "LC_CTYPE", "LANG"].into_iter().any(set) {
+        // SAFETY: as above.
+        unsafe { std::env::set_var("LC_CTYPE", "UTF-8") };
+    }
+    opened
+}
+
+/// `terminal-svg app`: hand over to the installed app, or be it.
+#[cfg(all(feature = "app", target_os = "macos"))]
+fn run_app(
+    args: terminal_svg::cli::AppArgs,
+    file_config: &config::Config,
+    config: Option<std::path::PathBuf>,
+) -> Result<()> {
+    if let Some(input) = args.input.as_ref().filter(|p| !p.exists()) {
+        bail!("{} does not exist", input.display());
+    }
+    // Going through `open` reuses an app that is already running and gives
+    // the terminal back. It can't carry options, so those run it here.
+    let plain = args.library.is_none() && args.data.is_none() && config.is_none();
+    if let Some(bundle) = app_bundle().filter(|_| plain) {
+        let mut open = std::process::Command::new("/usr/bin/open");
+        open.arg("-a").arg(bundle);
+        if let Some(input) = &args.input {
+            open.arg(std::path::absolute(input)?);
+        }
+        let status = open.status().context("failed to open the app")?;
+        if !status.success() {
+            bail!("the app could not be opened");
+        }
+        return Ok(());
+    }
+    start_app(args, file_config, config)
+}
+
+#[cfg(all(feature = "app", target_os = "macos"))]
+fn start_app(
+    args: terminal_svg::cli::AppArgs,
+    file_config: &config::Config,
+    config: Option<std::path::PathBuf>,
+) -> Result<()> {
+    use terminal_svg::{app, library};
+
+    let library = args
+        .library
+        .or_else(|| file_config.library_dir())
+        .or_else(library::default_dir)
+        .context("no home folder to keep recordings in")?;
+    let config = config
+        .or_else(config::default_path)
+        .context("no home folder to keep settings in")?;
+    app::run(app::Launch {
+        open: args.input,
+        library: std::path::absolute(library)?,
+        defaults: file_config.render_options()?,
+        config,
+        data: args.data,
+    })
+}
+
+/// The `.app` this binary is inside, if it is.
+#[cfg(all(feature = "app", target_os = "macos"))]
+fn app_bundle() -> Option<std::path::PathBuf> {
+    // Homebrew links the command from outside the bundle.
+    let program = std::env::current_exe().ok()?.canonicalize().ok()?;
+    let bundle = program.parent()?.parent()?.parent()?;
+    bundle
+        .extension()
+        .is_some_and(|e| e == "app")
+        .then(|| bundle.to_path_buf())
+}
+
 /// `terminal-svg editor`: serve the visual editor on localhost and open
 /// the browser. Runs until interrupted.
+#[cfg(feature = "editor")]
 fn run_editor(args: &mut terminal_svg::cli::EditorArgs, matches: &clap::ArgMatches) -> Result<()> {
     use terminal_svg::editor;
 
@@ -245,6 +347,7 @@ fn run_editor(args: &mut terminal_svg::cli::EditorArgs, matches: &clap::ArgMatch
     })
 }
 
+#[cfg(feature = "editor")]
 fn open_browser(url: &str) {
     #[cfg(target_os = "macos")]
     let launcher = "open";

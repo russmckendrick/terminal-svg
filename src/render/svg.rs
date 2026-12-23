@@ -9,7 +9,8 @@ use crate::theme::Theme;
 use super::{FillMode, RenderConfig, chrome, metrics, text};
 
 /// Document geometry shared by the static and animated renderers.
-pub(super) struct Layout {
+#[derive(Debug, Clone, Copy)]
+pub struct Layout {
     pub m: metrics::Metrics,
     pub win_w: f32,
     pub win_h: f32,
@@ -20,7 +21,7 @@ pub(super) struct Layout {
     pub origin_y: f32,
 }
 
-pub(super) fn layout(cols: usize, rows: usize, config: &RenderConfig) -> Result<Layout> {
+pub fn layout(cols: usize, rows: usize, config: &RenderConfig) -> Result<Layout> {
     let m = metrics::from_font(assets::regular(), config.font_size, config.line_height)?;
     let content_w = cols as f32 * m.cell_w + 2.0 * config.padding;
     let content_h = rows as f32 * m.line_h + 2.0 * config.padding;
@@ -38,6 +39,17 @@ pub(super) fn layout(cols: usize, rows: usize, config: &RenderConfig) -> Result<
         origin_x: config.margin + config.padding,
         origin_y: config.margin + title_bar_h + config.padding,
     })
+}
+
+/// The window alone — shadow, body and title bar, with no terminal text —
+/// for a preview that paints the text itself.
+pub fn render_window(l: &Layout, theme: &Theme, config: &RenderConfig) -> String {
+    let mut out = String::new();
+    open_document(&mut out, l, config);
+    style_block(&mut out, config, "");
+    chrome_layer(&mut out, theme, config, l, "");
+    out.push_str("</svg>\n");
+    out
 }
 
 /// Assemble the complete SVG document.

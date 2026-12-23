@@ -289,6 +289,10 @@ impl<W: Write> CastWriter<W> {
         self.event(elapsed, "r", &format!("{cols}x{rows}"))
     }
 
+    pub fn mark(&mut self, elapsed: f64, label: &str) -> Result<()> {
+        self.event(elapsed, "m", label)
+    }
+
     fn event(&mut self, elapsed: f64, code: &str, data: &str) -> Result<()> {
         writeln!(
             self.out,

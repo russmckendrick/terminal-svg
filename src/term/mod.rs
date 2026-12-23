@@ -85,6 +85,22 @@ impl Interpreter {
         rows[..used].join("\n")
     }
 
+    /// Part of one visible row, from column `from` up to `to`.
+    pub fn row_text(&self, row: usize, from: usize, to: usize) -> String {
+        let Some(line) = self.vt.view().nth(row) else {
+            return String::new();
+        };
+        let mut col = 0;
+        let mut text = String::new();
+        for cell in line.cells() {
+            if cell.width() > 0 && (from..to).contains(&col) {
+                text.push(cell.char());
+            }
+            col += cell.width() as usize;
+        }
+        text
+    }
+
     /// Scrollback plus screen as logical lines (soft wraps joined).
     pub fn all_text(&self) -> Vec<String> {
         self.vt.text()

@@ -140,6 +140,35 @@ fn time_limit_ends_the_session() {
 }
 
 #[test]
+fn pausing_leaves_no_gap_and_marks_are_kept() {
+    let (s, path) = start("pause", "echo one; read _; echo two; read _", None);
+    s.wait(Some("one"), &Baseline::default(), QUIET, LONG);
+    s.set_paused(true);
+    let paused = s.elapsed();
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(s.elapsed(), paused, "the clock stands still");
+    s.set_paused(false);
+    s.mark("Second half").unwrap();
+    s.send(b"\r").unwrap();
+    s.wait(Some("two"), &Baseline::default(), QUIET, LONG);
+    let real = s.finish().unwrap();
+    assert!(s.mark("late").is_err());
+
+    let (_, events) = cast::read(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    assert!(events.iter().any(|e| matches!(
+        &e.data,
+        EventData::Other { code, data } if code == "m" && data == "Second half"
+    )));
+    assert!(events.windows(2).all(|w| w[0].time <= w[1].time));
+    let longest = events
+        .windows(2)
+        .map(|w| w[1].time - w[0].time)
+        .fold(0.0, f64::max);
+    assert!(longest < 0.5 && events.last().unwrap().time <= real.as_secs_f64());
+}
+
+#[test]
 fn terminal_questions_are_answered() {
     // Asks for the cursor position and prints the reply's length; without
     // an answer the read would block until the wait times out.

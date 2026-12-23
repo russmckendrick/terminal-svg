@@ -280,6 +280,36 @@ fn secrets_are_reported_and_can_be_masked() {
 }
 
 #[test]
+fn the_app_can_watch_and_stop_a_recording() {
+    use terminal_svg::live::{self, Step};
+    let mut c = Client::new("watch");
+    let id = session_id(&c.call("record_start", json!({"name": "demo"})));
+    let path = c.library("demo.cast");
+    c.call(
+        "record_input",
+        json!({"session": id, "text": "echo hi", "keys": ["Enter"], "wait_for": "hi"}),
+    );
+    let (info, steps) = live::watch(&path).unwrap();
+    assert_eq!((info.pid, info.cols), (c.child.id(), 80));
+    assert_eq!(steps[0], Step::Typed("echo hi".into()));
+    assert_eq!(steps[3], Step::Saw("hi".into()));
+
+    live::request_stop(&path).unwrap();
+    let began = Instant::now();
+    while live::watch(&path).is_some() {
+        assert!(began.elapsed() < Duration::from_secs(5), "stop was ignored");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let why = c.refused("record_input", json!({"session": id, "text": "more"}));
+    assert!(why.contains("user stopped"), "{why}");
+    assert!(
+        c.call("record_stop", json!({"session": id}))
+            .contains("Saved")
+    );
+    assert!(!c.library(".demo.live").exists() && !c.library(".demo.stop").exists());
+}
+
+#[test]
 fn mistakes_come_back_as_advice() {
     let mut c = Client::new("mistakes");
     assert!(

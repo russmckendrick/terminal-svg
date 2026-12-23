@@ -8,7 +8,7 @@ use super::svg::{fmt, xml_escape};
 use super::{FillMode, palette_class};
 
 /// The run's foreground as concrete RGB under one theme, faint applied.
-fn resolved_fg(run: &StyledRun, theme: &Theme) -> Rgb {
+pub fn resolved_fg(run: &StyledRun, theme: &Theme) -> Rgb {
     let fg = run.fg.resolve(theme);
     if run.faint {
         // Dim by blending halfway toward the effective background.
@@ -210,7 +210,7 @@ pub(super) fn row_text_runs(
 }
 
 /// Maximal space-free segments of a run's text with their char offsets.
-fn space_free_segments(text: &str) -> impl Iterator<Item = (usize, &str)> {
+pub fn space_free_segments(text: &str) -> impl Iterator<Item = (usize, &str)> {
     text.split(' ')
         .scan(0usize, |col, segment| {
             let start = *col;
