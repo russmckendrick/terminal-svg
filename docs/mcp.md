@@ -59,6 +59,15 @@ in your [config file](usage.md#configuration-file).
 On Windows `capture`, `edit`, `render` and `list_recordings` work; the
 `record_` tools need macOS or Linux, as `terminal-svg rec` does.
 
+## Watching in the Mac app
+
+With [Terminal SVG](app.md) open, a recording appears in the library as soon
+as an assistant starts it. Open it to see the terminal live, with what the
+assistant typed and what it's waiting for. Stop it there and the recording is
+kept, and the assistant is told that you stopped it.
+
+![Watching an AI assistant record a terminal](assets/app/assistant.png)
+
 ## Where recordings go
 
 Recordings are plain `.cast` files in

@@ -22,10 +22,12 @@ Three sources produce the same thing — raw bytes:
 
 Recording is a layer of its own. A `Session` (`session.rs`) owns the PTY, the
 child process and the asciicast being written, and knows nothing about who is
-driving it. Two front ends sit on top:
+driving it. Three front ends sit on top:
 
 - **`rec`** (`record.rs`) mirrors a session to your terminal and passes your
   keystrokes and window resizes through.
+- **The Mac app** (`src/app/recording.rs`) shows a session's terminal in its
+  window and turns key presses into the bytes a terminal would send.
 - **The MCP server** (`src/mcp/`) drives one with no terminal at all: it
   types, presses keys (`keys.rs`), and waits for text to appear. With nobody
   there to answer when a program asks its terminal a question (cursor
@@ -122,6 +124,25 @@ escape sequences), and every rendered screen, since a program that redraws
 with cursor movement never emits a token in one piece. `edit` masks with the
 same visible-text pass.
 
+## The Mac app (`src/app/`)
+
+Built with [GPUI](https://gpui.rs) and [GPUI Kit](https://gpui-kit.com), only
+with the `app` feature and only on macOS. One binary is the app, the command
+and the MCP server: the bundle's Info.plist sets `TERMINAL_SVG_LAUNCH`, which
+is how it knows it was opened from Finder. Typed in a terminal, `terminal-svg
+app` asks macOS to open the bundle it lives in.
+
+- `document.rs` holds what's open, its edits and undo, and writes it out. It
+  knows nothing about the app.
+- `pipeline::preview` gives the app the same layout and frames the export
+  uses, and `stage.rs` paints them, down to splitting text into the same
+  pieces, so the two can't drift apart.
+- `timeline.rs` works out commands and pauses from a recording, and maps
+  recorded time to playing time.
+- `live.rs` is how the app follows an assistant. The MCP server keeps a small
+  file beside a recording while it's being made; the app reads that and the
+  recording, and asks for a stop by leaving a file of its own.
+
 ## Testing
 
 - **Unit tests** live next to the code (theme parsing, 256-colour cube math,
@@ -136,6 +157,8 @@ same visible-text pass.
   waiting, input, time limits, and stopping programs that refuse to stop.
 - **MCP tests** (`tests/mcp.rs`) start the real binary and speak JSON-RPC to
   it, as a client would.
+- **App pictures**: `python3 scripts/app-screenshots.py` works the real app
+  through each screen with GPUI Kit's driver and takes the docs' screenshots.
 - **Visual sweep**: `./scripts/gallery.sh` renders all fixtures × themes
   into `gallery.html`. For spot checks use headless Chrome — Quick Look
   does not load embedded WOFF2.

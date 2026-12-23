@@ -7,7 +7,8 @@ Everything beyond the [top-level README](../README.md) lives here.
 | Doc | What's in it |
 |---|---|
 | [install.md](install.md) | Installing on macOS, Linux, and Windows — Homebrew, prebuilt release binaries, checksum verification, building from source |
-| [usage.md](usage.md) | Full CLI reference — all input modes, every subcommand (`rec`, `extract`, `edit`, `editor`, `mcp`), every flag with defaults and behaviour notes, and recipes for common jobs |
+| [app.md](app.md) | The Mac app — recording, the timeline, style, export, and watching an assistant record |
+| [usage.md](usage.md) | Full CLI reference — all input modes, every subcommand (`rec`, `extract`, `edit`, `app`, `editor`, `mcp`), every flag with defaults and behaviour notes, and recipes for common jobs |
 | [mcp.md](mcp.md) | Letting an AI assistant record and render for you — setup, the tools it gets, where recordings go, and what to know about safety |
 | [themes.md](themes.md) | The built-in themes and the TOML format for writing your own |
 | [architecture.md](architecture.md) | How the capture → interpret → render → embed pipeline works, and the renderer-compatibility rules that keep columns aligned everywhere |
@@ -32,6 +33,7 @@ them:
 | [chrome-ubuntu.svg](assets/chrome-ubuntu.svg) | `--chrome ubuntu` with the `ubuntu` theme |
 | [styles-catppuccin.svg](assets/styles-catppuccin.svg) | SGR styles (bold, italic, underline, …) in `catppuccin-mocha` |
 | [boxes-light.svg](assets/boxes-light.svg) | Box-drawing alignment in `github-light` |
+| [app/](assets/app/) | The Mac app, taken by [`scripts/app-screenshots.py`](../scripts/app-screenshots.py) |
 
 Note that CI ignores `docs/**`, so documentation-only commits don't burn a
 test run.

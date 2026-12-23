@@ -1,18 +1,39 @@
 # Installing terminal-svg
 
-terminal-svg is a single self-contained binary — the font is baked in, there
-are no runtime dependencies, and nothing else to install. Pick whichever
-route below suits.
+terminal-svg is a command for macOS, Linux and Windows, and on Apple silicon
+Macs an app as well. The font is baked in, there are no runtime dependencies,
+and nothing else to install. Pick whichever route below suits.
 
 ## Homebrew (macOS and Linux)
 
 ```sh
-brew install russmckendrick/tap/terminal-svg
+brew install --cask russmckendrick/tap/terminal-svg
 ```
 
-The [tap formula](https://github.com/russmckendrick/homebrew-tap) covers
-macOS and Linux, on both Apple Silicon/ARM and Intel/AMD, and installs the
-same binaries as the release page. Upgrade with `brew upgrade terminal-svg`.
+| On | You get |
+|---|---|
+| a Mac with Apple silicon, macOS 15 or later | [Terminal SVG.app](app.md), with the `terminal-svg` command, its man page and shell completions |
+| an Intel Mac, or Linux | the `terminal-svg` command |
+
+Upgrade with `brew upgrade terminal-svg`.
+
+**Coming from 0.6 or earlier?** That was a formula. `brew update` moves you to
+the cask by itself, or prints the two commands to run if you have never
+installed a cask. The command stays where it was. Homebrew leaves the
+old formula behind, unlinked; remove it with
+`brew uninstall --formula --force terminal-svg`.
+
+## The Mac app without Homebrew
+
+Download `Terminal-SVG-<version>-arm64.dmg` from the
+[releases page](https://github.com/russmckendrick/terminal-svg/releases),
+open it, and drag Terminal SVG to Applications. It's signed and notarised by
+Apple. To use the command from a terminal too, link it somewhere on your
+`PATH`:
+
+```sh
+sudo ln -s "/Applications/Terminal SVG.app/Contents/MacOS/terminal-svg" /usr/local/bin/terminal-svg
+```
 
 ## Prebuilt binaries from GitHub releases
 
@@ -50,7 +71,8 @@ Alpine, [build from source](#building-from-source).
 
 ### macOS
 
-Homebrew above is the easy path. To install the raw binary instead:
+Homebrew above is the easy path. To install the command alone, without the
+app:
 
 ```sh
 curl -LO https://github.com/russmckendrick/terminal-svg/releases/latest/download/terminal-svg-darwin-arm64
@@ -123,7 +145,8 @@ echo hello | terminal-svg -o hello.svg
 
 ## Shell completions and man page
 
-The binary generates its own completions — pick your shell:
+On an Apple silicon Mac, Homebrew sets these up. Elsewhere the binary
+generates its own completions — pick your shell:
 
 ```sh
 # zsh (any directory on your $fpath works)
@@ -161,21 +184,33 @@ cd terminal-svg
 cargo install --path .
 ```
 
-For a smaller binary without the [MCP server](mcp.md), add
-`--no-default-features`.
+For a smaller binary without the browser editor and the [MCP server](mcp.md),
+add `--no-default-features`.
+
+The Mac app needs Rust 1.100 or newer, Apple silicon and macOS 15:
+
+```sh
+./scripts/bundle.sh
+open "target/bundle/Terminal SVG.app"
+```
+
+That copy is signed for your own Mac only.
 
 Both put `terminal-svg` in `~/.cargo/bin`. For a binary without installing,
 `cargo build --release` leaves it at `target/release/terminal-svg`.
 
 ## Uninstalling
 
-- Homebrew: `brew uninstall terminal-svg`
+- Homebrew: `brew uninstall --cask terminal-svg` (add `--zap` to remove the
+  app's settings as well)
+- The app: drag it to the Trash; its settings are in
+  `~/Library/Application Support/Terminal SVG`
 - Manual binary: delete it (`/usr/local/bin/terminal-svg` or wherever you
   put it)
 - Cargo: `cargo uninstall terminal-svg`
 
 On the command line, terminal-svg writes nothing beyond the files you ask it
-for — no caches to clean up. Recordings made through an
-[AI assistant](mcp.md) are in `~/.local/share/terminal-svg/recordings`; look
+for — no caches to clean up. Recordings made in the [app](app.md) or through
+an [AI assistant](mcp.md) are in `~/.local/share/terminal-svg/recordings`; look
 through them before you delete that folder. If you created a config file
 (`~/.config/terminal-svg/config.toml`), delete it too.

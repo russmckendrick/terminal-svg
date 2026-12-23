@@ -5,7 +5,8 @@ terminal-svg [OPTIONS] [INPUT] [-- <COMMAND>...] [SUBCOMMAND]
 terminal-svg rec [OPTIONS] [-- <COMMAND>...]
 terminal-svg extract <INPUT> [OPTIONS]
 terminal-svg edit <INPUT> -o <PATH> [OPTIONS]
-terminal-svg editor [INPUT] [OPTIONS]
+terminal-svg app [INPUT]                 (the Mac app)
+terminal-svg editor [INPUT] [OPTIONS]    (everywhere else)
 terminal-svg mcp [--library <PATH>]
 ```
 
@@ -171,7 +172,22 @@ terminal-svg edit demo.cast \
   clamped in the file, and the header's own `idle_time_limit` is cleared
   so the cap isn't applied twice.
 
-## The visual editor: `terminal-svg editor`
+## The Mac app: `terminal-svg app`
+
+```sh
+terminal-svg app                 # open the library
+terminal-svg app demo.cast       # or an ANSI dump, or any terminal-svg SVG
+```
+
+Opens [Terminal SVG](app.md), in the window that's already there if it's
+running. `--library <PATH>` starts a separate copy on another folder of
+recordings and stays in the foreground, as does `--config`.
+
+Where the app is installed, `terminal-svg editor` is another name for this.
+The browser editor below is in the builds that have no app: Linux, Windows,
+Intel Macs, and the plain macOS binaries on the release page.
+
+## The browser editor: `terminal-svg editor`
 
 `editor` serves a live-preview UI for every render option and opens your
 browser:
