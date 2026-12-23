@@ -1,8 +1,8 @@
 # Pictures of the Mac app
 
-Put two files here for each name, one in each appearance, and build. The page
-makes the smaller sizes itself. Until then the built site shows real terminal
-output in their place, or nothing, and `pnpm dev` shows a labelled box.
+Put a light picture here for each name, and a dark one if there is one, and
+build. The page makes the smaller sizes itself. Without a dark one, the light one
+is shown in both. They were cropped to the window from `docs/assets/app/`.
 
 | Files                                       | Shows                                                                                                | Where                         |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the site's recordings again, by asking terminal-svg's MCP server.
 
-    python3 site/scripts/record.py path/to/terminal-svg [log|samples|vim|secret ...]
+    python3 site/scripts/record.py path/to/terminal-svg [log|samples|sunrise|vim|secret ...]
 
 With no names it does all of them, in about a minute.
 
@@ -14,7 +14,7 @@ import json, pathlib, shutil, subprocess, sys, tempfile, time
 
 SITE = pathlib.Path(__file__).resolve().parent.parent
 BIN = str(pathlib.Path(sys.argv[1]).resolve())
-WANT = set(sys.argv[2:]) or {"log", "samples", "vim", "secret"}
+WANT = set(sys.argv[2:]) or {"log", "samples", "sunrise", "vim", "secret"}
 KEEP = SITE / "recordings"
 OUT = SITE / "src/assets/out"
 
@@ -121,7 +121,7 @@ if "log" in WANT:
 if "samples" in WANT:
     # The programs in samples/, all at once, each on its own in a terminal its size
     shutil.copytree(SITE / "scripts/samples", project, dirs_exist_ok=True)
-    sizes = {"sea": (64, 17), "life": (64, 17), "tides": (66, 15), "fetch": (58, 12), "slow": (46, 10)}
+    sizes = {"sea": (64, 17), "tides": (66, 15), "fetch": (58, 12), "slow": (46, 10)}
     opened = {}
     for name, (cols, rows) in sizes.items():
         out = tool("record_start", name=name, cols=cols, rows=rows, cwd=str(project), command=f"python3 {name}.py")
@@ -132,6 +132,22 @@ if "samples" in WANT:
         shutil.copy(library / f"{name}.cast", KEEP / f"{name}.cast")
     # The same install without the waiting: what the front page races it against
     subprocess.run([BIN, "edit", KEEP / "slow.cast", "--max-pause", "0.5", "--cut", "3.5-7", "-o", KEEP / "slow-cut.cast"], check=True)
+
+if "sunrise" in WANT:
+    # The top of the front page: somebody runs a program, which draws the headline.
+    # One the shape of a desktop, one the shape of a phone.
+    shutil.copy(SITE / "scripts/samples/sunrise.py", project)
+    for name, (cols, rows) in {"sunrise": (112, 30), "sunrise-tall": (72, 76)}.items():
+        session = session_in(tool("record_start", name=name, cols=cols, rows=rows, cwd=str(project)))
+        # Type it in the middle, clear of the page's header. The page starts there
+        middle = f"unsetopt PROMPT_CR; printf '\\e[2J\\e[{rows // 2 - 2};{cols // 2 - 10}H'"
+        tool("record_input", session=session, text=middle, keys=["Enter"])
+        time.sleep(0.6)
+        began = time.time()
+        tool("record_input", session=session, text="python3 sunrise.py", keys=["Enter"], timeout_seconds=9)
+        time.sleep(max(0, 9 - (time.time() - began)))  # it draws for about eight seconds
+        print(tool("record_stop", session=session).splitlines()[0])
+        shutil.copy(library / f"{name}.cast", KEEP / f"{name}.cast")
 
 if "vim" in WANT:
     # Somebody writing a little Python in vim, then running it

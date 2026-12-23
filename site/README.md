@@ -14,11 +14,9 @@ pnpm check    # types
 ## Before this goes live
 
 The site describes terminal-svg 1.0 as released, with its Mac app and MCP
-server. Merging to `main` deploys it, so merge it with the release:
-
-1. Put the pictures of the Mac app in `src/assets/app/`. Its README lists them.
-2. Check that `brew install --cask russmckendrick/tap/terminal-svg` works. The
-   install commands are in `src/site.ts`.
+server. Merging to `main` deploys it, so merge it with the release, and check
+first that `brew install --cask russmckendrick/tap/terminal-svg` works. The
+install commands are in `src/site.ts`.
 
 The version number beside them appears once GitHub has a published v1.0.0 or
 later. The release workflow deploys the site again after it publishes.

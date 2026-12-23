@@ -1,7 +1,7 @@
 ---
-// A picture of the Mac app. Until its files exist, this shows the
-// "until" slot. Without one, `pnpm dev` holds the place with a labelled box and
-// the built site shows nothing. src/assets/app/README.md says how to take them.
+// A picture of the Mac app. Without one, `pnpm dev` holds the place with a
+// labelled box and the built site leaves it out. src/assets/app/README.md says
+// how to take them.
 import { getImage } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import { shots, type ShotName } from "../lib/shots";
@@ -45,34 +45,33 @@ const modes = await Promise.all(
     };
   }),
 );
-const ready = modes.every((m) => m !== null);
-if (!ready)
+const there = modes.filter((m) => m !== null);
+// One without a dark picture shows its light one in both
+const ready = modes[0] !== null;
+if (there.length < 2)
   console.warn(
-    `[shots] no picture of the app yet: ${name}-light.png and ${name}-dark.png, ${width} by ${height}`,
+    `[shots] no ${ready ? "dark" : "light"} picture of the app: ${name}-${ready ? "dark" : "light"}.png, ${width} by ${height}`,
   );
 ---
 
 {(ready || import.meta.env.DEV) && <slot name="before" />}
 <div class:list={{ within }}>
   {
-    ready ? (
-      modes.map((m) => (
-        <img
-          class:list={["shot", `${m!.mode}-only`]}
-          src={m!.src}
-          srcset={m!.srcSet.attribute}
-          sizes={sizes}
-          width={width}
-          height={height}
-          alt={alt}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-        />
-      ))
-    ) : (
-      <>
-        <slot name="until" />
-        {import.meta.env.DEV && !Astro.slots.has("until") && (
+    ready
+      ? there.map((m) => (
+          <img
+            class:list={["shot", there.length > 1 && `${m.mode}-only`]}
+            src={m.src}
+            srcset={m.srcSet.attribute}
+            sizes={sizes}
+            width={width}
+            height={height}
+            alt={alt}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+          />
+        ))
+      : import.meta.env.DEV && (
           <div
             class="shot empty"
             style={`aspect-ratio:${width}/${height}`}
@@ -85,9 +84,7 @@ if (!ready)
               </span>
             </p>
           </div>
-        )}
-      </>
-    )
+        )
   }
 </div>
 <style>

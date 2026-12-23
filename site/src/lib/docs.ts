@@ -20,6 +20,7 @@ const sources = import.meta.glob<string>(
 // In menu order. One that isn't here comes last, under its own heading.
 const names: Record<string, string> = {
   install: "Install",
+  app: "Mac app",
   usage: "Command line",
   mcp: "AI assistants",
   themes: "Themes",

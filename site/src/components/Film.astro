@@ -13,8 +13,13 @@ interface Props {
   play?: boolean;
   /** For one made of blocks: no hairlines between them */
   blocks?: boolean;
+  /** Seconds to begin at, then from and to: what to repeat once it has played */
+  loop?: string;
+  /** Don't show how it ends before it has begun */
+  opening?: boolean;
 }
-const { name, folder, still, alt, eager, play, blocks } = Astro.props;
+const { name, folder, still, alt, eager, play, blocks, loop, opening } =
+  Astro.props;
 const file = output(name, folder);
 ---
 
@@ -24,6 +29,8 @@ const file = output(name, folder);
   data-length={file.length}
   data-play={play}
   data-blocks={blocks}
+  data-loop={loop}
+  data-opening={opening}
   style={`aspect-ratio:${file.width}/${file.height}`}
 >
   <Output name={still} alt={alt} eager={eager} />
@@ -33,17 +40,31 @@ const file = output(name, folder);
   import { moving } from "../scripts/page";
   document.querySelectorAll<HTMLElement>("[data-play]").forEach(async (box) => {
     const film = await near(box);
+    box.classList.add("ready");
     if (!film) return;
     if ("blocks" in box.dataset)
       film.root.setAttribute("shape-rendering", "crispEdges");
-    let t = 0;
+    const [start, from, to] = (box.dataset.loop ?? `0 0 ${film.length}`)
+      .split(" ")
+      .map(Number);
+    let t = start;
     clock(box, (passed) => {
-      t = moving() ? (t + passed) % film.length : film.length - 0.1;
+      t = moving() ? t + passed : film.length - 0.1;
+      if (moving() && t >= to) t = from + ((t - from) % (to - from || 1));
       film.seek(t);
     });
   });
 </script>
 <style>
+  /* If it can't be opened, the still is shown after a moment instead */
+  :global(html[data-motion="on"]) .film[data-opening]:not(.ready) :global(img) {
+    animation: wait 4s step-end;
+  }
+  @keyframes wait {
+    from {
+      opacity: 0;
+    }
+  }
   .film {
     position: relative;
     overflow: hidden;

@@ -1,5 +1,4 @@
 ---
-import Film from "../Film.astro";
 import Shot from "../Shot.astro";
 ---
 
@@ -10,16 +9,7 @@ import Shot from "../Shot.astro";
     pause while it records.
   </p>
   <div class="show" data-rise>
-    <Shot name="recording">
-      <div class="screen" slot="until">
-        <Film
-          play
-          name="record"
-          still="record-still"
-          alt="A program in a terminal draws a day's tides as a filled curve, while a red line moves across the hours."
-        />
-      </div>
-    </Shot>
+    <Shot name="recording" />
   </div>
 </section>
 <script>
@@ -60,11 +50,5 @@ import Shot from "../Shot.astro";
   .show {
     max-width: 1240px;
     transform-origin: 50% 0;
-  }
-  .screen {
-    overflow: hidden;
-    border-radius: clamp(7px, 1.4vw, 16px);
-    background: var(--terminal);
-    box-shadow: 0 60px 110px -40px rgb(70 10 0 / 0.75);
   }
 </style>

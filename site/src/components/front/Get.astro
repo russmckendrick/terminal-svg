@@ -58,15 +58,10 @@ import { latest, ways, words } from "../../site";
 </section>
 <script>
   // Start with what suits this computer.
-  const who = navigator.userAgent;
-  const way = /windows/i.test(who)
-    ? "windows"
-    : /linux/i.test(who)
-      ? "brew"
-      : "";
-  addEventListener("load", () =>
-    document.getElementById(`way-${way}-tab`)?.click(),
-  );
+  if (/windows/i.test(navigator.userAgent))
+    addEventListener("load", () =>
+      document.getElementById("way-windows-tab")?.click(),
+    );
 </script>
 <style>
   .get {

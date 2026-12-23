@@ -13,7 +13,7 @@ export const latest =
 
 export const words = {
   needs:
-    "The Mac app needs Apple silicon and macOS 15 or later. The command line also runs on Linux, Windows and Intel Macs.",
+    "On Apple silicon with macOS 15 or later this is the app and the command. On Intel Macs and Linux it is the command alone.",
   description:
     "terminal-svg records a terminal session and saves it as an animated SVG for a README, docs or web page. Mac app, command line and MCP server.",
 };
@@ -28,16 +28,10 @@ export type Way = {
 };
 export const ways: Way[] = [
   {
-    id: "mac",
-    name: "Mac app",
-    note: "The app and the command line, on Apple silicon",
-    lines: ["brew install --cask russmckendrick/tap/terminal-svg"],
-  },
-  {
     id: "brew",
     name: "Homebrew",
-    note: "The command line, on Linux and Intel Macs",
-    lines: ["brew install russmckendrick/tap/terminal-svg"],
+    note: "macOS and Linux",
+    lines: ["brew install --cask russmckendrick/tap/terminal-svg"],
   },
   {
     id: "linux",

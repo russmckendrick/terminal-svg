@@ -1,36 +1,61 @@
 ---
-// One wall of terminals, all playing: the sunset in the middle, and two whole
-// windows each side that together are as tall as it is. Scrolling moves the
-// camera in until the sunset is the whole screen.
+// A terminal, as big as the screen, running a program that draws the headline.
+// Scrolling steps back from it, until it is a window with a title bar.
 import Film from "../Film.astro";
-import Output from "../Output.astro";
 import { output } from "../../lib/output";
+import wide from "../../../recordings/sunrise.cast?raw";
+import tall from "../../../recordings/sunrise-tall.cast?raw";
 
-const shape = (name: string) => {
-  const { width, height } = output(name);
-  return width / height;
-};
-const sea = output("sea");
-// Paired so that both sides come out the same width
-const sides = [
-  ["tides", "wall-log"],
-  ["fetch", "wall-vim"],
-].map((names) => ({
-  names,
-  // How wide a side is for each pixel of window in it
-  each: 1 / names.reduce((sum, n) => sum + 1 / shape(n), 0),
-}));
-const both = sides[0].each + sides[1].each;
-const middle = sea.width / sea.height;
+// The program ends on 32 frames that come back to where they began
+const FRAMES = 32;
+const shots = [
+  { name: "sunrise", cast: wide },
+  { name: "sunrise-tall", cast: tall },
+].map(({ name, cast }) => {
+  const [head, ...events] = cast.trim().split("\n");
+  const { width: cols, height: rows } = JSON.parse(head);
+  const last = JSON.parse(events[events.length - 1])[0];
+  // Begin as the command is typed, which is after the screen is cleared for it
+  const seen = events.map((e) => JSON.parse(e) as [number, string, string]);
+  const clear = seen.findIndex((e) => e[2].includes("\x1b[2J"));
+  const first = seen.find((e, i) => i > clear && e[2].includes("p"))![0];
+  const { width, height, kb } = output(name);
+  const screen = rows * 17;
+  return {
+    name,
+    cols,
+    rows,
+    kb,
+    loop: `${(first - 0.3).toFixed(2)} ${(last - FRAMES * 0.1).toFixed(2)} ${last.toFixed(2)}`,
+    // The shape of the terminal alone, and its title bar's share of the width
+    shape: width / screen,
+    bar: (height - screen) / width,
+  };
+});
 ---
 
-<section class="hero night" data-hero data-tone="night">
-  <div
-    class="pin"
-    style={`--middle:${middle.toFixed(4)};--both:${both.toFixed(4)}`}
-  >
+<section class="hero night" data-hero data-tone="open">
+  <div class="pin">
+    <h1 class="sr">Record your terminal</h1>
+    {
+      shots.map((s) => (
+        <div
+          class:list={["shot", s.name]}
+          style={`--shape:${s.shape.toFixed(4)};--bar-part:${s.bar.toFixed(5)}`}
+        >
+          <Film
+            play
+            blocks
+            opening
+            loop={s.loop}
+            name={s.name}
+            still={`${s.name}-still`}
+            alt="A terminal program types “Record your terminal” in large blocks, then raises a red sun behind the words, over moving water."
+          />
+        </div>
+      ))
+    }
     <div class="words">
-      <h1>Record your terminal.</h1>
       <p class="lead">
         terminal-svg records a terminal session and saves it as an animated SVG.
         Put it in a README, your docs or any web page.
@@ -40,249 +65,157 @@ const middle = sea.width / sea.height;
         <a class="go" href="#file">See how it works</a>
       </p>
     </div>
-    <div class="room">
-      <div class="wall" aria-hidden="true">
-        {
-          sides.map(({ names, each }, i) => (
-            <div
-              class="side"
-              style={`--each:${each.toFixed(4)};order:${i * 2}`}
-            >
-              {names.map((n) => (
-                <div style={`--shape:${shape(n).toFixed(4)}`}>
-                  <Output name={n} still={`${n}-still`} alt="" eager />
-                </div>
-              ))}
-            </div>
-          ))
-        }
-        <div class="place" data-place></div>
-      </div>
-    </div>
-    <div class="sea">
-      <Film
-        play
-        blocks
-        name="sea"
-        still="sea-still"
-        eager
-        alt="A sunset over moving water, drawn in a terminal with coloured blocks of text."
-      />
-    </div>
-    <p class="caption">
-      <b>A recorded terminal program</b>{" "}
-      {`64 columns by 17 rows, in one SVG. ${sea.kb} KB compressed.`}
-    </p>
+    {
+      shots.map((s) => (
+        <p class:list={["caption", s.name]}>
+          {`That was a Python program in a ${s.cols} by ${s.rows} terminal. The page is playing its recording: one SVG, ${s.kb} KB compressed.`}
+        </p>
+      ))
+    }
   </div>
 </section>
 <script>
   import { ease, moving, scrolled, span } from "../../scripts/page";
   const hero = document.querySelector<HTMLElement>("[data-hero]")!;
-  const find = (s: string) => hero.querySelector<HTMLElement>(s)!;
-  const [pin, sea, wall, place] = [".pin", ".sea", ".wall", ".place"].map(find);
+  const pin = hero.querySelector<HTMLElement>(".pin")!;
+  const shots = [...hero.querySelectorAll<HTMLElement>(".shot")];
+  const set = (name: string, v: string) => pin.style.setProperty(name, v);
   scrolled(hero, (p) => {
     if (!moving()) return;
-    pin.style.setProperty("--fly", ease(span(p, 0, 0.8)).toFixed(4));
-    pin.style.setProperty("--gone", span(p, 0.02, 0.2).toFixed(3));
-    pin.style.setProperty("--said", span(p, 0.72, 0.84).toFixed(3));
-    pin.classList.toggle("past", p > 0.8);
+    set("--pull", ease(span(p, 0.02, 0.72)).toFixed(4));
+    set("--gone", span(p, 0, 0.14).toFixed(3));
+    set("--said", span(p, 0.66, 0.8).toFixed(3));
+    const tone = p > 0.05 ? "night" : "open";
+    if (tone !== hero.dataset.tone) {
+      hero.dataset.tone = tone;
+      dispatchEvent(new Event("resize"));
+    }
   });
-  // The sunset is drawn at the size it ends at, and starts scaled down into
-  // its place in the wall. The wall is moved by the same camera.
+  // How small the window ends up, to fit with its caption under it
   const fit = () => {
-    const x = wall.offsetLeft + place.offsetLeft + place.offsetWidth / 2;
-    const y = wall.offsetTop + place.offsetTop + place.offsetHeight / 2;
-    const set = (name: string, v: string) => pin.style.setProperty(name, v);
-    set("--small", String(place.offsetWidth / sea.offsetWidth));
-    set("--dx", `${x - pin.clientWidth / 2}px`);
-    set("--dy", `${y - pin.clientHeight / 2}px`);
-    set("--ox", `${place.offsetLeft + place.offsetWidth / 2}px`);
-    set("--oy", `${place.offsetTop + place.offsetHeight / 2}px`);
+    const shot = shots.find((s) => s.offsetWidth);
+    if (!shot) return;
+    const [w, h] = [pin.clientWidth, pin.clientHeight];
+    set(
+      "--end",
+      String(
+        Math.min((w * 0.86) / shot.offsetWidth, (h - 280) / shot.offsetHeight),
+      ),
+    );
   };
   const sizes = new ResizeObserver(fit);
-  for (const el of [pin, sea, wall, find(".words")]) sizes.observe(el);
-  document.fonts.ready.then(fit);
+  for (const el of [pin, ...shots]) sizes.observe(el);
 </script>
 <style>
   .hero {
-    height: 330vh;
+    height: 260vh;
     margin-top: calc(-1 * var(--bar));
-    background: var(--stage);
+    background: #0d0c16;
     color: var(--ink);
     text-align: center;
   }
   .pin {
-    --fly: 0;
+    --pull: 0;
     --gone: 0;
     --said: 0;
-    --small: 0.48;
-    --dx: 0px;
-    --dy: 22svh;
-    --grow: calc(var(--small) + (1.01 - var(--small)) * var(--fly));
-    --tall: max(100svh, 600px);
-    --gutter: clamp(8px, 1vw, 16px);
-    --side: clamp(16px, 1.7vw, 32px);
+    --end: 0.6;
+    --tall: max(100svh, 480px);
     position: sticky;
     top: 0;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
     height: var(--tall);
     overflow: hidden;
   }
+  /* Light from the sun, seen round the window once it has stepped back */
   .pin::before {
     content: "";
     position: absolute;
-    inset: 24% -10% -30%;
+    inset: -10%;
+    opacity: var(--pull);
     background: radial-gradient(
       closest-side,
-      rgb(236 110 70 / 0.42),
-      rgb(120 40 90 / 0.24) 55%,
+      rgb(240 88 62 / 0.4),
+      rgb(110 42 100 / 0.3) 55%,
       transparent
     );
   }
+  .shot {
+    /* It covers the screen, but never so closely that the headline is cut off */
+    --w: min(max(100vw, var(--tall) * var(--shape)), 100vw * var(--most));
+    --most: 1.26;
+    /* From its title bar just off the top, to the middle of the room there is */
+    --from: calc(var(--w) * var(--bar-part) * -1);
+    --h: calc(var(--w) / var(--shape) + var(--w) * var(--bar-part));
+    --to: calc((var(--tall) + var(--bar) - 130px - var(--h) * var(--end)) / 2);
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: var(--w);
+    transform-origin: 50% 0;
+    transform: translate(
+        -50%,
+        calc(var(--from) + (var(--to) - var(--from)) * var(--pull))
+      )
+      scale(calc(1 + (var(--end) - 1) * var(--pull)));
+    will-change: transform;
+  }
+  .shot :global(.film) {
+    border-radius: 10px;
+  }
+  .sunrise-tall {
+    --most: 1.1;
+  }
+  /* One line along the bottom, so the water stays in view above it */
   .words {
-    position: relative;
-    z-index: 3;
-    padding: calc(var(--bar) + clamp(18px, 5.4svh, 74px)) var(--edge) 0;
+    position: absolute;
+    z-index: 2;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px clamp(32px, 6vw, 96px);
+    padding: 76px max(var(--edge), (100vw - 1240px) / 2)
+      clamp(24px, 4.4svh, 48px);
+    background: linear-gradient(transparent, rgb(13 12 22 / 0.9) 62%);
+    text-align: left;
     opacity: calc(1 - var(--gone));
-    transform: translateY(calc(var(--gone) * -70px));
-  }
-  .past .words {
-    visibility: hidden;
-  }
-  h1 {
-    font-size: clamp(46px, min(9.2vw, 15svh), 168px);
+    transform: translateY(calc(var(--gone) * 50px));
   }
   .lead {
-    margin-top: clamp(12px, 2svh, 24px);
+    margin: 0;
+    color: #f3eee4;
   }
   .start {
+    flex: none;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
     gap: 12px 28px;
-    margin: clamp(14px, 2.4svh, 30px) 0 0;
-  }
-
-  /* As wide as the screen, or as the height left under the words allows */
-  .room {
-    display: grid;
-    place-items: center;
-    padding: clamp(14px, 2.4svh, 28px) var(--side) var(--side);
-  }
-  .wall {
-    --wide: min(
-      100vw - 2 * var(--side),
-      (var(--tall) - 400px) * (var(--middle) + var(--both))
-    );
-    /* The height at which the three columns add up to that width */
-    --high: calc(
-      (var(--wide) + (var(--both) - 2) * var(--gutter)) /
-        (var(--middle) + var(--both))
-    );
-    position: relative;
-    display: flex;
-    gap: var(--gutter);
-    transform: translate(
-        calc(var(--fly) * -1 * var(--dx)),
-        calc(var(--fly) * -1 * var(--dy))
-      )
-      scale(calc(var(--grow) / var(--small)));
-    transform-origin: var(--ox, 50%) var(--oy, 50%);
-    will-change: transform;
-  }
-  .past .wall {
-    visibility: hidden;
-  }
-  .place {
-    order: 1;
-    width: calc(var(--high) * var(--middle));
-    height: var(--high);
-  }
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gutter);
-    width: calc((var(--high) - var(--gutter)) * var(--each));
-  }
-  .side > div {
-    aspect-ratio: var(--shape);
-  }
-  .side :global(img) {
-    height: 100%;
-    border-radius: 9px;
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
-  }
-  .sea {
-    position: absolute;
-    z-index: 2;
-    left: 50%;
-    top: 50%;
-    width: max(100vw, var(--tall) * var(--middle));
-    overflow: hidden;
-    border-radius: calc((1 - var(--fly)) * 10px / var(--small));
-    will-change: transform;
-    transform: translate(-50%, -50%)
-      translate(
-        calc((1 - var(--fly)) * var(--dx)),
-        calc((1 - var(--fly)) * var(--dy))
-      )
-      scale(var(--grow));
   }
   .caption {
     position: absolute;
-    z-index: 4;
-    inset: auto 0 0;
-    padding: 140px var(--edge) clamp(36px, 8svh, 84px);
-    font-size: clamp(18px, 1.8vw, 24px);
-    line-height: 1.4;
+    inset: auto var(--edge) clamp(36px, 6svh, 60px);
+    max-width: 40em;
+    margin: 0 auto;
     text-wrap: balance;
     opacity: var(--said);
-    transform: translateY(calc((1 - var(--said)) * 30px));
-    background: linear-gradient(transparent, rgb(12 12 24 / 0.86) 62%);
   }
-  .caption b {
-    display: block;
-    margin-bottom: 8px;
-    font-size: clamp(30px, 4.2vw, 60px);
-    line-height: 1.02;
-    font-weight: 600;
-    letter-spacing: -0.05em;
-  }
-  /* Upright screens: the sunset first, and the windows in rows under it */
-  @media (max-aspect-ratio: 1/1) {
-    .pin {
-      --side: 16px;
-    }
-    .wall {
-      --wide: min(100vw - 2 * var(--side), (var(--tall) - 410px) / 1.09);
+  @media (max-width: 900px) {
+    .words {
       flex-direction: column;
-      width: var(--wide);
+      padding-top: 100px;
+      text-align: center;
     }
-    .place {
-      order: -1;
-      width: 100%;
-      height: auto;
-      aspect-ratio: var(--middle);
-    }
-    .side {
-      flex-direction: row;
-      width: 100%;
-    }
-    .side > div {
-      flex: var(--shape) 1 0;
-      min-width: 0;
-    }
-    .side :global(img) {
-      border-radius: 6px;
+    .start {
+      justify-content: center;
     }
   }
-  @media (max-aspect-ratio: 1/1) and (max-height: 760px) {
-    .wall {
-      --wide: min(100vw - 2 * var(--side), (var(--tall) - 390px) / 0.82);
+  @media (min-aspect-ratio: 1/1) {
+    .sunrise-tall {
+      display: none;
     }
-    .side ~ .side {
+  }
+  @media not (min-aspect-ratio: 1/1) {
+    .sunrise {
       display: none;
     }
   }

@@ -23,24 +23,21 @@ pair() {
   draw "$@" --static -o "$out/$name-still.svg" &
 }
 
-# The wall at the top of the front page
-pair sea    $rec/sea.cast   -t $ink --no-shadow --cursor none --chrome none --padding 0 --title ""
-pair tides  $rec/tides.cast -t tokyo-night --no-shadow --cursor none --title tides.py
-pair fetch  $rec/fetch.cast -t dracula --no-shadow --cursor none --title fetch.py
-pair life   $rec/life.cast  -t github-dark --no-shadow --cursor none --title life.py
-pair wall-vim $rec/vim.cast -t catppuccin-mocha --no-shadow --speed 1.5 --title hello.py
-pair wall-log $rec/log.cast -t nord --no-shadow --title "git log"
-pair wall-demo $demo -t ubuntu --chrome ubuntu --no-shadow --title deploy
-pair wall-windows $rec/slow-cut.cast -t powershell --chrome windows --no-shadow --cursor none --title slow.py
-pair wall-light $demo -t github-light --no-shadow --title deploy
+# The top of the front page: for a desktop, and for a phone
+pair sunrise      $rec/sunrise.cast      -t $ink --no-shadow --cursor none --padding 0 --title "python3 sunrise.py" --title-emoji ""
+pair sunrise-tall $rec/sunrise-tall.cast -t $ink --no-shadow --cursor none --padding 0 --title "python3 sunrise.py" --title-emoji ""
+wait
+
+# The sea at the bottom of it, and the tides, still, for the themes to start from
+pair sea $rec/sea.cast -t $ink --no-shadow --cursor none --chrome none --padding 0 --title ""
+draw $rec/tides.cast -t tokyo-night --no-shadow --cursor none --title tides.py --static -o $out/tides-still.svg
 wait
 
 # The one on its own, to drag about and zoom into, and one an assistant made.
 # record.py draws the moving halves of these through the MCP server
 draw $rec/log.cast -t $ink --no-shadow --title "" --static -o $out/log-still.svg
 draw $rec/vim.cast -t $ink --no-shadow --title "" --static -o $out/vim-still.svg
-# On red, and with and without the waiting
-pair record $rec/tides.cast -t $ink --no-shadow --cursor none --title ""
+# With and without the waiting
 pair slow     $rec/slow.cast     -t $ink --no-shadow --cursor none --title "" --idle-time-limit 10
 pair slow-cut $rec/slow-cut.cast -t $ink --no-shadow --cursor none --title "" --idle-time-limit 10
 # Light and dark in one file

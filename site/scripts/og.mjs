@@ -16,7 +16,7 @@ const font = readFileSync(
 ).toString("base64");
 const shot = Buffer.from(
   // No hairlines between its blocks
-  readFileSync(join(site, "src/assets/out/sea-still.svg"), "utf8").replace(
+  readFileSync(join(site, "src/assets/out/sunrise-still.svg"), "utf8").replace(
     "<svg ",
     '<svg shape-rendering="crispEdges" ',
   ),
@@ -27,9 +27,9 @@ writeFileSync(
   `<meta charset="utf-8"><style>
   @font-face { font-family: S; font-weight: 400 700; src: url(data:font/woff2;base64,${font}) }
   body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #12110f; color: #f3eee4; font: 600 124px/1 S; letter-spacing: -0.058em; text-align: center }
-  h1 { margin: 54px 0 34px; font: inherit }
-  img { width: 800px; border-radius: 14px; box-shadow: 0 0 120px rgb(240 120 70 / 0.35) }
-</style><h1>Record your terminal.</h1><img src="data:image/svg+xml;base64,${shot}">`,
+  /* The title bar is off the top */
+  img { position: absolute; left: 0; bottom: auto; width: 1200px; top: -41px }
+</style><img src="data:image/svg+xml;base64,${shot}">`,
 );
 execFileSync(
   process.env.CHROME ??

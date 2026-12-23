@@ -59,7 +59,7 @@ const here = (href: string) =>
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Record your terminal. A sunset drawn in a terminal, saved by terminal-svg."
+      content="The words Record your terminal, drawn in blocks by a terminal program, with a red sun behind them."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <script is:inline>
@@ -211,7 +211,10 @@ const here = (href: string) =>
           return r.top <= 27 && r.bottom > 27;
         });
         bar.dataset.on = on?.dataset.tone ?? "";
-        bar.classList.toggle("night", on?.dataset.tone === "night");
+        bar.classList.toggle(
+          "night",
+          ["night", "open"].includes(on?.dataset.tone ?? ""),
+        );
       };
       if (tones.length) {
         addEventListener("scroll", under, { passive: true });
@@ -253,6 +256,11 @@ const here = (href: string) =>
   }
   .top[data-on="night"] {
     --tint: rgb(18 17 15 / 0.84);
+  }
+  .top[data-on="open"] {
+    --tint: transparent;
+    --soft: #e4ddd0;
+    color-scheme: dark;
   }
   .top[data-on="red"] {
     --tint: rgb(238 106 82 / 0.93);
