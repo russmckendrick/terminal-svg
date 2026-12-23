@@ -1,13 +1,13 @@
-<p align="center">
-  <img src="docs/assets/logo-mark.svg" width="96" alt="terminal-svg — a prompt chevron and blinking cursor in a macOS app icon">
-</p>
 <h1 align="center">
-  <img src="docs/assets/logo.svg" width="290" alt="terminal-svg">
+  <img src="docs/assets/logo-lockup-animated.svg" width="420" alt="terminal-svg">
 </h1>
 
 <p align="center">Pixel-perfect SVG screenshots of terminal output, from a single self-contained binary.</p>
 
-<p align="center"><sub>The wordmark isn't a GIF — it's terminal-svg output, replayed from <a href="docs/assets/logo.cast">logo.cast</a> with the font subset embedded.</sub></p>
+<p align="center">
+  <a href="https://terminal-svg.dev"><img src="docs/assets/banner.svg" width="100%" alt="The words Record your terminal, drawn in a terminal with a red sun behind them and water below"></a><br>
+  <sub>A Python program drew this in a terminal, and terminal-svg saved it. <a href="https://terminal-svg.dev">See it move</a>.</sub>
+</p>
 
 ![terminal-svg rendering a starship prompt and cargo build output](docs/assets/hero.svg)
 
@@ -138,10 +138,41 @@ terminal-svg editor --port 7391 --no-open
 
 `terminal-svg mcp` gives an AI assistant a terminal it can record. Ask for a
 demo and it types the commands, waits for each one, renders the result, and
-checks a preview before handing it over. In Claude Code:
+checks a preview before handing it over.
+
+![vim opens, a short Python program is typed, and running it says hello to three people](docs/assets/mcp-demo.svg)
+
+*Recorded through the MCP server: every key here was typed by a tool call.*
+
+Add it to your assistant:
 
 ```sh
+# Claude Code
 claude mcp add --scope user terminal-svg -- terminal-svg mcp
+
+# Codex
+codex mcp add terminal-svg -- terminal-svg mcp
+
+# Gemini CLI
+gemini mcp add --scope user terminal-svg terminal-svg mcp
+
+# VS Code
+code --add-mcp '{"name":"terminal-svg","command":"terminal-svg","args":["mcp"]}'
+```
+
+For Cursor, add this to `~/.cursor/mcp.json`. For Claude Desktop, add it to
+[`claude_desktop_config.json`](docs/mcp.md#claude-desktop). Use the path that
+`which terminal-svg` prints, and restart the app afterwards.
+
+```json
+{
+  "mcpServers": {
+    "terminal-svg": {
+      "command": "/opt/homebrew/bin/terminal-svg",
+      "args": ["mcp"]
+    }
+  }
+}
 ```
 
 Then: *"Record a demo of our install steps and put it in the README."* Other

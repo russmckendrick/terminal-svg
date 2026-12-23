@@ -45,6 +45,9 @@ scripts/render.sh path/to/terminal-svg           # draws what they left
 node scripts/og.mjs                              # the picture for sharing
 ```
 
+The main README shows two of these recordings from `docs/assets/`: `banner.svg` is
+`sunrise-still.svg` and `mcp-demo.svg` is `vim.svg`. Copy them again if they change.
+
 The logo, its animated versions and the icons are all drawn by one script, into
 `../docs/assets/` and `public/`. `docs/assets/logo.cast` comes from it too.
 
