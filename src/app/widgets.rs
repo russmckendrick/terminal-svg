@@ -52,6 +52,7 @@ impl RenderOnce for Segmented {
             .p(px(3.))
             .children(self.items.into_iter().enumerate().map(move |(i, label)| {
                 let pick = Rc::clone(&pick);
+                let pressed = Rc::clone(&pick);
                 reachable(div().id(label), cx)
                     .border_1()
                     .border_color(p.ink.opacity(0.))
@@ -69,7 +70,13 @@ impl RenderOnce for Segmented {
                     .whitespace_nowrap()
                     .when(i == current, |s| s.bg(p.paper).shadow_xs())
                     .when(i != current, |s| s.hover(|s| s.text_color(p.soft)))
+                    // In a toolbar, a press that slips must not move the window.
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(move |_, window, cx| pick(i, window, cx))
+                    // VoiceOver's press, which doesn't arrive as a click here.
+                    .on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        pressed(i, window, cx);
+                    })
                     .child(label)
             }))
     }

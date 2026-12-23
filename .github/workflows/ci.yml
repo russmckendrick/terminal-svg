@@ -107,6 +107,17 @@ jobs:
     needs: [check, release-version]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.os }}
+    # Windows: one SimplySign login at a time, shared with signing-check.yml. A
+    # code works once, so a second login at the same moment fails, and enough
+    # failures lock the account.
+    concurrency:
+      group: ${{ matrix.os == 'windows-latest' && 'certum-simplysign' || format('build-{0}-{1}', github.run_id, matrix.artifact) }}
+      cancel-in-progress: false
+    # A secret that is missing, or still says REPLACE_ME, counts as not set.
+    env:
+      ARTIFACT: ${{ matrix.artifact }}
+      CAN_SIGN_MAC: ${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_CERTIFICATE) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_CERTIFICATE_PASSWORD) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.KEYCHAIN_PASSWORD) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_ISSUER) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_KEY) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_PRIVATE_KEY) }}
+      CAN_SIGN_WINDOWS: ${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.CERTUM_USERNAME) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.CERTUM_OTP_URI) && !contains(fromJSON('["","REPLACE_ME"]'), secrets.CERTUM_CERT_SHA1) }}
     strategy:
       matrix:
         include:
@@ -150,6 +161,56 @@ jobs:
       - name: "🏷️ Rename binary (Windows)"
         if: matrix.os == 'windows-latest'
         run: cp target/${{ matrix.target }}/release/terminal-svg.exe ${{ matrix.artifact }}
+
+      # Everything is built before any secret reaches the runner.
+      - name: "🔐 Put the certificate in a keychain made for this run (macOS)"
+        if: runner.os == 'macOS' && env.CAN_SIGN_MAC == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: scripts/ci-keychain.sh
+
+      # A ticket can't be stapled to a bare command: macOS asks Apple for it.
+      - name: "🍎 Sign and notarise the command (macOS)"
+        if: runner.os == 'macOS' && env.CAN_SIGN_MAC == 'true'
+        env:
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          codesign --force --options runtime --timestamp --identifier dev.terminal-svg.cli \
+            --keychain "$SIGNING_KEYCHAIN" --sign "$SIGNING_IDENTITY" "$ARTIFACT"
+          codesign --verify --strict --verbose=2 "$ARTIFACT"
+          export NOTARY_KEY_FILE="$RUNNER_TEMP/terminal-svg-notary-key.p8"
+          (umask 077 && printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$NOTARY_KEY_FILE")
+          ditto -c -k "$ARTIFACT" "$RUNNER_TEMP/$ARTIFACT.zip"
+          scripts/notarise.sh "$RUNNER_TEMP/$ARTIFACT.zip"
+
+      - name: "🧹 Delete the keychain and the key (macOS)"
+        if: always() && runner.os == 'macOS' && env.CAN_SIGN_MAC == 'true'
+        run: scripts/ci-keychain.sh remove
+
+      - name: "🔑 Open the SimplySign session (Windows)"
+        if: runner.os == 'Windows' && env.CAN_SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          CERTUM_USERNAME: ${{ secrets.CERTUM_USERNAME }}
+          CERTUM_OTP_URI: ${{ secrets.CERTUM_OTP_URI }}
+          CERTUM_CERT_SHA1: ${{ secrets.CERTUM_CERT_SHA1 }}
+        run: ./.github/scripts/Connect-SimplySign.ps1
+
+      - name: "✍️ Sign the program (Windows)"
+        if: runner.os == 'Windows' && env.CAN_SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          CERTUM_CERT_SHA1: ${{ secrets.CERTUM_CERT_SHA1 }}
+        run: ./.github/scripts/Sign-Files.ps1 $env:ARTIFACT
+
+      - name: "📣 Say if it is not signed (Windows)"
+        if: runner.os == 'Windows' && env.CAN_SIGN_WINDOWS != 'true'
+        shell: pwsh
+        run: Write-Host "::notice::The Windows program is not signed, because the CERTUM_* secrets are not set. SmartScreen will warn about it."
 
       - name: "🔐 Generate checksum (Unix)"
         if: matrix.os != 'windows-latest'

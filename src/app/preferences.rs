@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::link::Link;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, StyledExt as _};
@@ -222,11 +223,13 @@ impl PreferencesView {
 
     fn about(&self, cx: &mut Context<Self>) -> Div {
         let links = [
-            ("Website", SITE.to_string()),
-            ("Guide", format!("{SITE}/docs/")),
+            ("terminal-svg.dev", SITE.to_string()),
+            ("Docs", format!("{SITE}/docs/")),
             ("Source code", SOURCE.to_string()),
+            ("Releases", format!("{SOURCE}/releases")),
             ("Report a problem", format!("{SOURCE}/issues")),
         ];
+        let ink = Palette::get(cx).ink;
         div()
             .v_flex()
             .gap(px(34.))
@@ -249,19 +252,19 @@ impl PreferencesView {
                             .child(soft(
                                 "Record a terminal and turn it into an animated SVG.",
                                 cx,
+                            ))
+                            .child(div().h_flex().flex_wrap().gap(px(16.)).mt(px(6.)).children(
+                                links.map(|(label, url)| {
+                                    Link::new(label)
+                                        .href(url)
+                                        .underline()
+                                        .text_color(ink)
+                                        .child(label)
+                                }),
                             )),
                     ),
             )
             .child(self.updates(cx))
-            .child(
-                div()
-                    .h_flex()
-                    .flex_wrap()
-                    .gap(px(8.))
-                    .children(links.map(|(label, url)| {
-                        button(label, label).on_click(move |_, _, cx| cx.open_url(&url))
-                    })),
-            )
             .child(
                 div()
                     .v_flex()
