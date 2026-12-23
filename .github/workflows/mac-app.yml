@@ -48,17 +48,17 @@ jobs:
       - name: "🔐 Stop now if one is missing"
         env:
           HAVE: >-
-            APPLE_CERTIFICATE=${{ secrets.APPLE_CERTIFICATE != '' }}
-            APPLE_CERTIFICATE_PASSWORD=${{ secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
-            KEYCHAIN_PASSWORD=${{ secrets.KEYCHAIN_PASSWORD != '' }}
-            APPLE_API_ISSUER=${{ secrets.APPLE_API_ISSUER != '' }}
-            APPLE_API_KEY=${{ secrets.APPLE_API_KEY != '' }}
-            APPLE_API_PRIVATE_KEY=${{ secrets.APPLE_API_PRIVATE_KEY != '' }}
+            APPLE_CERTIFICATE=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_CERTIFICATE) }}
+            APPLE_CERTIFICATE_PASSWORD=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_CERTIFICATE_PASSWORD) }}
+            KEYCHAIN_PASSWORD=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.KEYCHAIN_PASSWORD) }}
+            APPLE_API_ISSUER=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_ISSUER) }}
+            APPLE_API_KEY=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_KEY) }}
+            APPLE_API_PRIVATE_KEY=${{ !contains(fromJSON('["","REPLACE_ME"]'), secrets.APPLE_API_PRIVATE_KEY) }}
         run: |
           missing=0
           for secret in $HAVE; do
             if [ "${secret#*=}" != "true" ]; then
-              echo "::error::The secret ${secret%%=*} is not set in this repository"
+              echo "::error::The secret ${secret%%=*} is not set in this repository, or still says REPLACE_ME"
               missing=1
             fi
           done
