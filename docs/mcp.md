@@ -11,13 +11,37 @@ server. The assistant starts it; you don't run it by hand.
 
 ## Setting it up
 
-In Claude Code:
+Install terminal-svg first, then add it to your assistant. Each command below
+adds it for all your projects.
+
+### Claude Code
 
 ```sh
 claude mcp add --scope user terminal-svg -- terminal-svg mcp
 ```
 
-In clients configured with a JSON file, Claude Desktop among them:
+### Codex
+
+```sh
+codex mcp add terminal-svg -- terminal-svg mcp
+```
+
+### Gemini CLI
+
+```sh
+gemini mcp add --scope user terminal-svg terminal-svg mcp
+```
+
+### VS Code
+
+```sh
+code --add-mcp '{"name":"terminal-svg","command":"terminal-svg","args":["mcp"]}'
+```
+
+### Cursor
+
+Add this to `~/.cursor/mcp.json`. If the file already lists other servers, add
+only the `terminal-svg` part.
 
 ```json
 {
@@ -30,8 +54,24 @@ In clients configured with a JSON file, Claude Desktop among them:
 }
 ```
 
-Desktop apps often don't see your shell's `PATH`, so give the full path there
-(`which terminal-svg` prints it).
+Desktop apps often don't see your shell's `PATH`, so give the full path to the
+command (`which terminal-svg` prints it). Restart the app afterwards.
+
+### Claude Desktop
+
+Add the same JSON as for Cursor to `claude_desktop_config.json`, then restart
+the app. The file is in:
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/Claude/` |
+| Linux | `~/.config/Claude/` |
+| Windows | `%APPDATA%\Claude\` |
+
+### Other assistants
+
+Any client that can start a local MCP server over stdin and stdout will work.
+The command is `terminal-svg` and its one argument is `mcp`.
 
 ## What to ask for
 

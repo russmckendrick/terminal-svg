@@ -8,7 +8,7 @@ is shown in both. They were cropped to the window from `docs/assets/app/`.
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `recording-light.png`, `recording-dark.png` | A recording in progress: Add mark, Pause, Stop                                                       | "Record a command or a shell" |
 | `editor-light.png`, `editor-dark.png`       | The editor with a recording open, a stretch of the timeline selected, and the Clean up panel showing | "Edit the recording"          |
-| `assistant-light.png`, `assistant-dark.png` | Watching an assistant record, with its steps and Stop                                                | Under "Record with Claude"    |
+| `assistant-light.png`, `assistant-dark.png` | Watching an assistant record, with its steps and Stop                                                | Under "Record with AI"        |
 | `library-light.png`, `library-dark.png`     | The library with a few recordings, some from AI                                                      | "Other features"              |
 | `export-light.png`, `export-dark.png`       | The export sheet                                                                                     | "Other features"              |
 

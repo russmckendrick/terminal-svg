@@ -17,5 +17,5 @@ const { title, lines, prompt = "$" } = Astro.props;
       data-copy={lines.join("\n")}>Copy</button
     >
   </div>
-  <pre><code>{lines.map((l) => <span class="typed" data-prompt={prompt} set:html={highlight(l)} />)}</code></pre>
+  <pre><code>{lines.map((l) => <span class="typed" data-prompt={prompt || undefined} set:html={highlight(l)} />)}</code></pre>
 </div>

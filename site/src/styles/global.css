@@ -385,7 +385,7 @@ html[data-motion="on"] [data-reveal]:not(.in) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.typed::before {
+.typed[data-prompt]::before {
   content: attr(data-prompt) " ";
   color: #ee6a52;
 }

@@ -61,3 +61,57 @@ export const ways: Way[] = [
     ],
   },
 ];
+
+/** How to add the MCP server to each assistant */
+const json = [
+  "{",
+  '  "mcpServers": {',
+  '    "terminal-svg": {',
+  '      "command": "/opt/homebrew/bin/terminal-svg",',
+  '      "args": ["mcp"]',
+  "    }",
+  "  }",
+  "}",
+];
+export const assistants: Way[] = [
+  {
+    id: "claude",
+    name: "Claude Code",
+    note: "In a terminal",
+    lines: ["claude mcp add --scope user terminal-svg -- terminal-svg mcp"],
+  },
+  {
+    id: "codex",
+    name: "Codex",
+    note: "In a terminal",
+    lines: ["codex mcp add terminal-svg -- terminal-svg mcp"],
+  },
+  {
+    id: "gemini",
+    name: "Gemini CLI",
+    note: "In a terminal",
+    lines: ["gemini mcp add --scope user terminal-svg terminal-svg mcp"],
+  },
+  {
+    id: "vscode",
+    name: "VS Code",
+    note: "In a terminal",
+    lines: [
+      `code --add-mcp '{"name":"terminal-svg","command":"terminal-svg","args":["mcp"]}'`,
+    ],
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    note: "~/.cursor/mcp.json",
+    lines: json,
+    prompt: "",
+  },
+  {
+    id: "desktop",
+    name: "Claude Desktop",
+    note: "claude_desktop_config.json",
+    lines: json,
+    prompt: "",
+  },
+];

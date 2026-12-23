@@ -5,8 +5,10 @@ import made from "../../data/made.json";
 import Code from "../Code.astro";
 import Film from "../Film.astro";
 import Shot from "../Shot.astro";
+import Tabs from "../Tabs.astro";
 
 import { output } from "../../lib/output";
+import { assistants } from "../../site";
 
 const SPEED = 1.5; // what record.py asked render for
 const { length } = output("vim");
@@ -38,10 +40,10 @@ const steps = (made as unknown as [string, Args][]).map(([call, a]) => ({
 ---
 
 <section class="ai night" id="ai" data-tone="night">
-  <h2 data-reveal>Record with Claude</h2>
+  <h2 data-reveal>Record with AI</h2>
   <p class="lead" data-reveal style="--r:1">
-    terminal-svg includes an MCP server. Claude, or any other assistant that
-    supports MCP, can open a terminal, type in it and save the picture.
+    terminal-svg includes an MCP server. An AI assistant that supports MCP can
+    open a terminal, type in it and save the picture.
   </p>
   <div class="made" data-made data-reveal style="--r:2">
     <div class="ask">
@@ -79,14 +81,38 @@ const steps = (made as unknown as [string, Args][]).map(([call, a]) => ({
   <p class="small" data-reveal>
     These are the MCP calls that made this recording.
   </p>
-  <div class="set" data-reveal>
-    <Code
-      title="Set it up in Claude Code"
-      lines={["claude mcp add --scope user terminal-svg -- terminal-svg mcp"]}
+  <div class="set" id="ai-setup" data-reveal>
+    <h3>Add it to your assistant</h3>
+    <Tabs
+      name="assistant"
+      label="Assistants"
+      items={assistants.map((w) => ({ id: w.id, label: w.name }))}
     />
+    {
+      assistants.map((w, i) => (
+        <div
+          role="tabpanel"
+          id={`assistant-${w.id}`}
+          aria-labelledby={`assistant-${w.id}-tab`}
+          hidden={i > 0}
+        >
+          <Code title={w.note} lines={w.lines} prompt={w.prompt} />
+          {w.prompt === "" && (
+            <p class="small">
+              If the file already has other servers, add only the terminal-svg
+              part. Desktop apps need the full path to the command, which{" "}
+              <code>which terminal-svg</code> prints. Restart the app
+              afterwards.
+            </p>
+          )}
+        </div>
+      ))
+    }
     <p class="small">
-      Using Claude Desktop or something else?{" "}
-      <a href="/docs/mcp/">See the setup for each</a>.
+      Any assistant that can start a local MCP server will work. The command is{
+        " "
+      }
+      <code>terminal-svg mcp</code>. <a href="/docs/mcp/">Read the guide</a>
     </p>
   </div>
   <Shot name="assistant" within>
@@ -241,8 +267,14 @@ const steps = (made as unknown as [string, Args][]).map(([call, a]) => ({
       0 0 120px -20px rgb(141 176 201 / 0.3);
   }
   .set {
-    max-width: 720px;
-    margin: 34px auto 0;
+    max-width: 860px;
+    margin: 0 auto;
+  }
+  .set h3 {
+    margin-bottom: 30px;
+  }
+  [role="tabpanel"] {
+    margin-top: 26px;
   }
   .set .small {
     margin-top: 18px;
