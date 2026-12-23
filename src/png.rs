@@ -164,6 +164,23 @@ mod tests {
     }
 
     #[test]
+    fn neighbouring_backgrounds_leave_no_seam() {
+        // Black, then dark grey, joining part-way through a pixel.
+        let text = "\x1b[48;2;0;0;0m        \x1b[48;2;31;31;31m        \x1b[0m";
+        let mut opts = bare();
+        opts.theme = Some("github-light".into());
+        opts.cols = Some(16);
+        let image = decode(&from_svg(&svg(text, &opts), Size::Scale(1.0)).unwrap());
+        let y = image.height() / 2;
+        let row: Vec<u8> = (0..image.width())
+            .map(|x| image.pixel(x, y).unwrap().red())
+            .collect();
+        let start = row.iter().position(|&r| r == 0).unwrap();
+        let end = row.iter().rposition(|&r| r == 31).unwrap();
+        assert!(row[start..=end].iter().all(|&r| r <= 31), "{row:?}");
+    }
+
+    #[test]
     fn within_shrinks_to_fit() {
         let doc = svg(&"line\n".repeat(200), &bare());
         let size = Size::Within {

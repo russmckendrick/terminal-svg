@@ -10,8 +10,9 @@ use gpui_kit::*;
 use super::palette::{MONO, color};
 use crate::pipeline::Preview;
 use crate::png;
+use crate::render::shapes::Step;
 use crate::render::svg::{Layout, layout, render_window};
-use crate::render::text::{resolved_fg, space_free_segments};
+use crate::render::text::{resolved_fg, shape, space_free_segments};
 use crate::render::{CursorStyle, metrics::Metrics};
 use crate::term::screen::Screen;
 use crate::theme::Theme;
@@ -137,6 +138,15 @@ pub fn paint_screen(
             let place = at(run.col as f32, y);
             // In the pieces the SVG has, each at its own column.
             for (offset, segment) in space_free_segments(&run.text) {
+                if let Some(outline) = shape(segment, m) {
+                    // Between the same rows of pixels as the background.
+                    let col = (run.col + offset) as f32;
+                    let cell = Bounds::from_corners(snap(at(col, y)), snap(at(col + 1.0, y + 1)));
+                    if let Some(path) = path(&outline, cell, m) {
+                        window.paint_path(path, fg);
+                    }
+                    continue;
+                }
                 let mut font = font(MONO);
                 font.features = FontFeatures::disable_ligatures();
                 if run.bold {
@@ -198,6 +208,27 @@ pub fn paint_screen(
         CursorStyle::None => return,
     };
     window.paint_quad(fill(Bounds::new(place, area), ink));
+}
+
+/// A shape's outline, stretched over a cell.
+fn path(outline: &[Step], cell: Bounds<Pixels>, m: &Metrics) -> Option<gpui_kit::Path> {
+    let at = |x: f32, y: f32| {
+        cell.origin
+            + point(
+                cell.size.width * (x / m.cell_w),
+                cell.size.height * (y / m.line_h),
+            )
+    };
+    let mut path = PathBuilder::fill();
+    for step in outline {
+        match *step {
+            Step::Move(x, y) => path.move_to(at(x, y)),
+            Step::Line(x, y) => path.line_to(at(x, y)),
+            Step::Curve([a, b, c, d, x, y]) => path.cubic_bezier_to(at(x, y), at(a, b), at(c, d)),
+        }
+    }
+    path.close();
+    path.build().ok()
 }
 
 /// Pixels to an image GPUI can paint: straight alpha, blue first.

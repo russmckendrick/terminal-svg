@@ -141,6 +141,9 @@ app` asks macOS to open the bundle it lives in.
   recorded time to playing time.
 - `app/update.rs` finds, checks and installs a new version with tools that are
   part of macOS, and `app/updates.rs` holds where that has got to.
+- `render/shapes.rs` draws the Powerline shapes (U+E0B0 to U+E0BF) to fit the
+  cell, for the SVG and the app's preview alike; a font draws them at its own
+  height.
 - `live.rs` is how the app follows an assistant. The MCP server keeps a small
   file beside a recording while it's being made; the app reads that and the
   recording, and asks for a stop by leaving a file of its own.
