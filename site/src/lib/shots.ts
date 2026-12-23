@@ -6,7 +6,7 @@ export const shots = {
   editor: {
     ...window,
     shows:
-      "The editor. In the light one, a stretch of the timeline is selected",
+      "The editor, with a stretch of the timeline selected",
     alt: "The Terminal SVG editor. A recording in the middle, its timeline underneath, and themes, window styles and other settings beside it.",
   },
   recording: {
