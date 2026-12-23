@@ -1,0 +1,28 @@
+---
+// A row of tabs. Each controls the element with the id `${name}-${id}`.
+interface Props {
+  name: string;
+  label: string;
+  items: { id: string; label: string }[];
+  on?: string;
+}
+const { name, label, items, on = items[0].id } = Astro.props;
+---
+
+<div class="tabs" role="tablist" aria-label={label} data-tabs={name}>
+  {
+    items.map((t) => (
+      <button
+        type="button"
+        role="tab"
+        id={`${name}-${t.id}-tab`}
+        aria-controls={`${name}-${t.id}`}
+        aria-selected={t.id === on ? "true" : "false"}
+        tabindex={t.id === on ? 0 : -1}
+        data-value={t.id}
+      >
+        {t.label}
+      </button>
+    ))
+  }
+</div>

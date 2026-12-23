@@ -23,10 +23,18 @@ export interface GalleryItem {
   width: number;
   height: number;
   animated: boolean;
+  still?: string;
 }
 
 const urls = import.meta.glob<string>("../../../gallery/*.svg", {
-  query: "?url",
+  query: "?url&no-inline",
+  import: "default",
+  eager: true,
+});
+
+// Drawn by scripts/render.sh, for when motion is off
+const stills = import.meta.glob<string>("../assets/still/*.svg", {
+  query: "?url&no-inline",
   import: "default",
   eager: true,
 });
@@ -58,7 +66,8 @@ export const items: GalleryItem[] = Object.entries(urls)
       fixture,
       url,
       ...dimensions(raws[path] ?? ""),
-      animated: fixture === "typing-anim" || fixture === "typing-v3-anim",
+      animated: fixture.endsWith("-anim"),
+      still: stills[`../assets/still/${base}.svg`],
     };
   })
   .sort(
@@ -71,109 +80,29 @@ export const fixtures: string[] = [
   ...new Set(items.map((i) => i.fixture)),
 ].sort();
 
-export function find(theme: string, fixture: string): GalleryItem | undefined {
-  return items.find((i) => i.theme === theme && i.fixture === fixture);
-}
-
-// Display metadata shared by the gallery page and homepage specimens.
-// a/c/d are accent colors from the theme's own palette (drawn as tiny text
-// lines in the theme chips); b is the terminal background; chrome picks the
-// mini window dressing on the chip.
 export const THEME_META = [
-  {
-    key: "dracula",
-    label: "Dracula",
-    a: "#bd93f9",
-    b: "#282a36",
-    c: "#50fa7b",
-    d: "#ff79c6",
-    chrome: "macos",
-  },
-  {
-    key: "catppuccin-mocha",
-    label: "Catppuccin Mocha",
-    a: "#f5c2e7",
-    b: "#1e1e2e",
-    c: "#a6e3a1",
-    d: "#89b4fa",
-    chrome: "macos",
-  },
-  {
-    key: "nord",
-    label: "Nord",
-    a: "#88c0d0",
-    b: "#2e3440",
-    c: "#a3be8c",
-    d: "#ebcb8b",
-    chrome: "macos",
-  },
-  {
-    key: "tokyo-night",
-    label: "Tokyo Night",
-    a: "#7aa2f7",
-    b: "#1a1b26",
-    c: "#9ece6a",
-    d: "#bb9af7",
-    chrome: "macos",
-  },
-  {
-    key: "github-dark",
-    label: "GitHub Dark",
-    a: "#58a6ff",
-    b: "#0d1117",
-    c: "#3fb950",
-    d: "#d29922",
-    chrome: "macos",
-  },
-  {
-    key: "github-light",
-    label: "GitHub Light",
-    a: "#0969da",
-    b: "#ffffff",
-    c: "#1a7f37",
-    d: "#cf222e",
-    chrome: "macos",
-  },
-  {
-    key: "solarized-dark",
-    label: "Solarized Dark",
-    a: "#268bd2",
-    b: "#002b36",
-    c: "#859900",
-    d: "#b58900",
-    chrome: "macos",
-  },
-  {
-    key: "powershell",
-    label: "PowerShell",
-    a: "#f9f1a5",
-    b: "#012456",
-    c: "#16c60c",
-    d: "#61d6d6",
-    chrome: "windows",
-  },
-  {
-    key: "ubuntu",
-    label: "Ubuntu",
-    a: "#8ae234",
-    b: "#300a24",
-    c: "#729fcf",
-    d: "#fce94f",
-    chrome: "ubuntu",
-  },
+  { key: "dracula", label: "Dracula" },
+  { key: "catppuccin-mocha", label: "Catppuccin Mocha" },
+  { key: "nord", label: "Nord" },
+  { key: "tokyo-night", label: "Tokyo Night" },
+  { key: "github-dark", label: "GitHub Dark" },
+  { key: "github-light", label: "GitHub Light" },
+  { key: "solarized-dark", label: "Solarized Dark" },
+  { key: "powershell", label: "PowerShell" },
+  { key: "ubuntu", label: "Ubuntu" },
 ] as const;
 
 export const FIXTURE_META = [
-  { key: "boxdrawing", label: "Box drawing" },
-  { key: "cjk-emoji", label: "CJK & emoji" },
-  { key: "colors16", label: "16 colors" },
-  { key: "colors256", label: "256 colors" },
-  { key: "progress", label: "Progress bars" },
+  { key: "starship", label: "Prompt" },
+  { key: "typing-anim", label: "Typing" },
+  { key: "progress", label: "Progress" },
   { key: "sgr-styles", label: "Text styles" },
-  { key: "starship", label: "Starship prompt" },
-  { key: "truecolor", label: "True color" },
-  { key: "typing-anim", label: "Typing demo" },
-  { key: "typing-v3-anim", label: "Typing v3 demo" },
+  { key: "colors16", label: "16 colours" },
+  { key: "colors256", label: "256 colours" },
+  { key: "truecolor", label: "True colour" },
+  { key: "boxdrawing", label: "Box drawing" },
+  { key: "cjk-emoji", label: "Languages and emoji" },
+  { key: "typing-v3-anim", label: "Typing, asciicast v3" },
 ] as const;
 
 export function themeLabel(key: string): string {

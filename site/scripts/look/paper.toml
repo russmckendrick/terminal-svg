@@ -1,0 +1,28 @@
+# The light half of ink.toml.
+name = "paper"
+
+[colors]
+foreground = "#1a1917"
+background = "#fffdf8"
+
+black = "#1a1917"
+red = "#b23420"
+green = "#4d6b1c"
+yellow = "#8a5a00"
+blue = "#2c5f82"
+magenta = "#8f3f63"
+cyan = "#1f6a5c"
+white = "#ddd8cf"
+
+bright_black = "#7a756b"
+bright_red = "#c23a24"
+bright_green = "#5f8124"
+bright_yellow = "#a56f0a"
+bright_blue = "#3a759d"
+bright_magenta = "#a84f77"
+bright_cyan = "#2b8071"
+bright_white = "#625f58"
+
+[chrome]
+title_fg = "#7a756b"
+shadow_opacity = 0.2

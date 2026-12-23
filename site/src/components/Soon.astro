@@ -1,0 +1,19 @@
+---
+// Marks what 1.0 brings, until 1.0 is out. See src/site.ts.
+import { out } from "../site";
+---
+
+{!out && <p class="soon">Coming in version 1.0</p>}
+<style>
+  .soon {
+    width: fit-content;
+    margin: 0 auto 18px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    background: var(--amber);
+    color: #1a1917;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+</style>

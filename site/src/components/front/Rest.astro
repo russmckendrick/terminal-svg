@@ -1,0 +1,113 @@
+---
+import Code from "../Code.astro";
+import Output from "../Output.astro";
+import Shot from "../Shot.astro";
+import Soon from "../Soon.astro";
+---
+
+<section class="part">
+  <h2 data-reveal>And the rest.</h2>
+  <div class="tiles">
+    <div class="tile" data-reveal>
+      <h3>One file, light and dark</h3>
+      <p>It follows the reader’s setting. This one is following yours.</p>
+      <div class="fit">
+        <Output
+          name="both"
+          alt="A finished deploy, in light or dark colours to match your system."
+        />
+      </div>
+    </div>
+    <div class="tile" data-reveal style="--r:1">
+      <h3>The recording stays inside</h3>
+      <p>
+        Open a picture next year, change it, or take the recording back out.
+      </p>
+      <div class="fit">
+        <Code
+          title="Get the recording back"
+          lines={["terminal-svg extract demo.svg -o demo.cast"]}
+        />
+      </div>
+      <p class="last">
+        Recordings are asciicast files, so anything made with asciinema works
+        too.
+      </p>
+    </div>
+    <div class="tile" data-reveal>
+      <Soon />
+      <h3>Everything in one place</h3>
+      <p>What you recorded, and what your assistant did.</p>
+      <div class="crop">
+        <Shot name="library" sizes="(min-width: 900px) 840px, 130vw" />
+      </div>
+    </div>
+    <div class="tile" data-reveal style="--r:1">
+      <Soon />
+      <h3>Save it for where it’s going</h3>
+      <p>An SVG that plays, one for light and dark, a still, or a PNG.</p>
+      <div class="crop">
+        <Shot name="export" sizes="(min-width: 900px) 840px, 130vw" />
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    max-width: 1180px;
+    margin: clamp(36px, 6vh, 64px) auto 0;
+  }
+  .tile {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    background: var(--side);
+    padding: clamp(30px, 3.6vw, 48px) clamp(20px, 3.2vw, 44px) 0;
+  }
+  .tile > p:not(.soon) {
+    max-width: 25em;
+    margin: 10px auto 0;
+    color: var(--soft);
+  }
+  .crop {
+    padding-top: 0;
+  }
+  .fit {
+    margin: auto 0;
+    padding: clamp(26px, 3vw, 40px) 0 clamp(30px, 3.6vw, 48px);
+  }
+  .tile > .last {
+    margin: 0 auto;
+    padding-bottom: clamp(30px, 3.6vw, 48px);
+    font-size: 16px;
+  }
+  .tile:has(.crop) > p:not(.soon) {
+    padding-bottom: clamp(26px, 3vw, 40px);
+  }
+  .crop {
+    height: clamp(250px, 29vw, 380px);
+    margin-top: auto;
+  }
+  .crop :global(.shot) {
+    width: 142%;
+    max-width: none;
+  }
+  .crop :global(.empty) {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto !important;
+    border-radius: 13px 13px 0 0;
+  }
+  @media (max-width: 860px) {
+    .tiles {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .crop {
+      height: 60vw;
+    }
+  }
+</style>

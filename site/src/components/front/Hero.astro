@@ -1,0 +1,59 @@
+---
+import Output from "../Output.astro";
+import Shot from "../Shot.astro";
+import { out, words } from "../../site";
+---
+
+<section class="hero">
+  <h1>Record your terminal.</h1>
+  <p class="lead">
+    Press Record, cut the slow parts, and save a picture that plays in a README,
+    your docs or any web page.
+  </p>
+  <p class="start">
+    <a class="button" href="#get">{words.heroButton}</a>
+    <a class="go" href={out ? "#terminal" : "#file"}
+      >{out ? "Use it in a terminal" : "See what it makes"}</a
+    >
+  </p>
+  <p class="small">{words.heroNote}</p>
+  <div class="show">
+    <Shot name="editor" eager>
+      <div class="screen" slot="until">
+        <Output
+          name="log"
+          still="log-still"
+          eager
+          alt="A terminal session, playing. git log draws a graph of a small project's history, and terminal-svg turns it into a picture."
+        />
+      </div>
+    </Shot>
+  </div>
+</section>
+<style>
+  .hero {
+    padding: clamp(56px, 11vh, 128px) var(--edge) 0;
+    text-align: center;
+  }
+  .start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px 28px;
+    margin: clamp(26px, 4vh, 40px) 0 16px;
+  }
+  .show {
+    margin-top: clamp(40px, 7vh, 72px);
+  }
+  .screen {
+    max-width: 980px;
+    margin: 0 auto;
+    border-radius: clamp(7px, 1.4vw, 16px);
+    overflow: hidden;
+    background: var(--terminal);
+    box-shadow:
+      0 0 0 1px light-dark(transparent, #3a362f),
+      0 50px 100px -40px var(--shade);
+  }
+</style>

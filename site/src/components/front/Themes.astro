@@ -1,0 +1,61 @@
+---
+import Output from "../Output.astro";
+import Tabs from "../Tabs.astro";
+import { THEME_META } from "../../lib/gallery";
+const items = THEME_META.map((t) => ({ id: t.key, label: t.label }));
+---
+
+<section class="part stage">
+  <h2 data-reveal>Make it match.</h2>
+  <p class="lead" data-reveal style="--r:1">
+    Nine themes are built in, with a Mac, Windows or Ubuntu window around them.
+    Yours can be a tenth: the pictures on this page use one made for it.
+  </p>
+  <div class="wear" data-reveal style="--r:2">
+    <div class="screens">
+      {
+        items.map((t, i) => (
+          <div
+            role="tabpanel"
+            id={`theme-${t.id}`}
+            aria-labelledby={`theme-${t.id}-tab`}
+            hidden={i > 0}
+          >
+            <Output
+              name={`theme-${t.id}`}
+              alt={`The same finished deploy, in the ${t.label} theme.`}
+            />
+          </div>
+        ))
+      }
+    </div>
+    <Tabs name="theme" label="Themes" items={items} />
+  </div>
+  <p class="after" data-reveal>
+    <a class="go" href="/gallery/">Compare them all</a>
+    <a class="go" href="/docs/themes/">Write your own</a>
+  </p>
+</section>
+<style>
+  .wear {
+    max-width: 1180px;
+    margin: clamp(40px, 7vh, 72px) auto 0;
+  }
+  .screens {
+    display: grid;
+    align-items: end;
+    max-width: 820px;
+    margin: 0 auto 30px;
+  }
+  .screens > div {
+    grid-area: 1 / 1;
+    filter: drop-shadow(0 26px 30px var(--shade));
+  }
+  .after {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 32px;
+    margin-top: 34px;
+  }
+</style>

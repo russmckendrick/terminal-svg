@@ -1,204 +1,160 @@
 ---
-import type { DocMeta } from "../lib/docs";
-
-interface Props {
-  docs: DocMeta[];
-  compact?: boolean;
-}
-
-const { docs, compact = false } = Astro.props;
+import { docs } from "../lib/docs";
 ---
 
-<div class:list={["docs-search", { compact }]} data-docs-search role="search">
-  <label>
-    <span class="sr-only">Search documentation</span>
-    <svg
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      aria-hidden="true"
-      ><circle cx="11" cy="11" r="7"></circle><path d="m16.5 16.5 4 4"
-      ></path></svg
-    >
-    <input
-      type="search"
-      name="docs-search"
-      placeholder="Search documentation…"
-      autocomplete="off"
-      spellcheck="false"
-      data-docs-search-input
-    />
-  </label>
-  <div
-    class="search-results"
-    data-docs-search-results
-    aria-live="polite"
-    hidden
-  >
-    {
-      docs.map((doc) => (
-        <a
-          href={`/docs/${doc.slug}/`}
-          data-docs-search-item
-          data-search-value={`${doc.title} ${doc.deck} ${doc.label}`.toLowerCase()}
-        >
-          <>
-            <strong>{doc.title}</strong>
-            <span>{doc.deck}</span>
-          </>
-        </a>
-      ))
-    }
-    <p data-docs-search-empty hidden>No guide matches that search.</p>
-  </div>
-</div>
-
-<script>
-  for (const root of document.querySelectorAll<HTMLElement>(
-    "[data-docs-search]",
-  )) {
-    const input = root.querySelector<HTMLInputElement>(
-      "[data-docs-search-input]",
-    );
-    const results = root.querySelector<HTMLElement>(
-      "[data-docs-search-results]",
-    );
-    const items = [
-      ...root.querySelectorAll<HTMLElement>("[data-docs-search-item]"),
-    ];
-    const empty = root.querySelector<HTMLElement>("[data-docs-search-empty]");
-    if (!input || !results) continue;
-    const field = input;
-    const resultPanel = results;
-
-    function update() {
-      const query = field.value.trim().toLowerCase();
-      resultPanel.hidden = query.length === 0;
-      let visible = 0;
-      for (const item of items) {
-        const matches = !query || item.dataset.searchValue?.includes(query);
-        item.hidden = !matches;
-        if (matches) visible += 1;
+<search data-search>
+  <label class="sr" for="find">Search the docs</label>
+  <input
+    id="find"
+    type="search"
+    placeholder="Search the docs"
+    autocomplete="off"
+    spellcheck="false"
+  />
+  <div class="found" hidden>
+    <p class="sr" role="status"></p>
+    <ul>
+      {
+        docs.flatMap((d) => [
+          <li data-text={`${d.name} ${d.title}`.toLowerCase()} hidden>
+            <a href={`/docs/${d.slug}/`}>
+              {d.title}
+              <span>{d.description}</span>
+            </a>
+          </li>,
+          ...d.toc.map((h) => (
+            <li data-text={h.text.toLowerCase()} hidden>
+              <a href={`/docs/${d.slug}/#${h.id}`}>
+                {h.text}
+                <span>{d.name}</span>
+              </a>
+            </li>
+          )),
+        ])
       }
-      if (empty) empty.hidden = visible > 0;
-    }
-
-    field.addEventListener("input", update);
-    field.addEventListener("focus", update);
-    field.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        field.value = "";
-        resultPanel.hidden = true;
+    </ul>
+    <p class="none" hidden>Nothing has that in its heading. Try one word.</p>
+  </div>
+</search>
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>("[data-search]")) {
+    const input = root.querySelector("input")!;
+    const found = root.querySelector<HTMLElement>(".found")!;
+    const items = [...root.querySelectorAll<HTMLElement>("li")];
+    const links = () => [
+      ...root.querySelectorAll<HTMLAnchorElement>("li:not([hidden]) a"),
+    ];
+    const look = () => {
+      const words = input.value
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+      let n = 0;
+      for (const li of items) {
+        li.hidden =
+          !words.length ||
+          n >= 8 ||
+          !words.every((w) => li.dataset.text!.includes(w));
+        if (!li.hidden) n++;
+      }
+      found.hidden = !words.length;
+      root.querySelector<HTMLElement>(".none")!.hidden = n > 0;
+      root.querySelector("[role=status]")!.textContent = words.length
+        ? `${n} found`
+        : "";
+    };
+    input.addEventListener("input", look);
+    input.addEventListener("focus", look);
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        input.focus();
+        found.hidden = true;
+      } else if (e.key === "Enter" && e.target === input) links()[0]?.click();
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const all = [input, ...links()];
+        const to =
+          all.indexOf(document.activeElement as HTMLInputElement) +
+          (e.key === "ArrowDown" ? 1 : -1);
+        all[Math.max(0, Math.min(all.length - 1, to))].focus();
+        e.preventDefault();
       }
     });
-    document.addEventListener("click", (event) => {
-      if (!root.contains(event.target as Node)) resultPanel.hidden = true;
+    root.addEventListener("click", (e) => {
+      if ((e.target as Element).closest("a")) found.hidden = true;
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (!root.contains(e.target as Node)) found.hidden = true;
+    });
+    root.addEventListener("focusout", (e) => {
+      if (e.relatedTarget && !root.contains(e.relatedTarget as Node))
+        found.hidden = true;
     });
   }
 </script>
-
 <style>
-  .docs-search {
+  search {
+    display: block;
     position: relative;
-    width: min(100%, 680px);
   }
-
-  label {
-    display: flex;
-    min-height: 52px;
-    align-items: center;
-    gap: 10px;
-    padding: 0 16px;
-    color: var(--ink-faint);
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: 11px;
-    box-shadow: 0 12px 30px rgba(35, 44, 63, 0.07);
-  }
-
   input {
     width: 100%;
-    min-width: 0;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--side);
     color: var(--ink);
-    background: none;
-    border: 0;
-    outline: 0;
-    font-size: 15px;
+    font: inherit;
+    font-size: 16px;
   }
-
   input::placeholder {
-    color: var(--ink-faint);
+    color: var(--soft);
+    opacity: 1;
   }
-
-  label:focus-within {
-    border-color: var(--blue);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 16%, transparent);
-  }
-
-  .search-results {
+  .found {
     position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
+    z-index: 5;
+    top: calc(100% + 6px);
     left: 0;
-    z-index: 45;
-    overflow: hidden;
-    padding: 6px;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: 12px;
-    box-shadow: 0 24px 58px rgba(30, 38, 56, 0.16);
+    width: max(100%, min(400px, 100vw - 2 * var(--edge)));
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--paper);
+    box-shadow: 0 24px 50px -18px var(--shade);
+    text-align: left;
   }
-
-  .search-results[hidden] {
-    display: none;
-  }
-
-  .search-results a {
+  a {
     display: block;
-    padding: 11px 12px;
-    color: var(--ink);
+    padding: 9px 12px;
     border-radius: 8px;
+    font-size: 16px;
+    line-height: 1.35;
+    font-weight: 550;
     text-decoration: none;
   }
-
-  .search-results a:hover {
-    background: var(--blue-wash);
+  a:hover,
+  a:focus-visible {
+    background: var(--field);
   }
-
-  .search-results strong,
-  .search-results span {
+  a:focus-visible {
+    outline-offset: -3px;
+  }
+  span {
     display: block;
-  }
-
-  .search-results strong {
-    font-size: 14px;
-  }
-
-  .search-results span {
-    margin-top: 2px;
     overflow: hidden;
-    color: var(--ink-soft);
-    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 14px;
+    font-weight: 450;
+    color: var(--soft);
   }
-
-  .search-results p {
-    padding: 16px 12px;
-    color: var(--ink-soft);
-    font-size: 13px;
-  }
-
-  .compact label {
-    min-height: 42px;
-    padding-inline: 12px;
-    box-shadow: none;
-  }
-
-  .compact input {
-    font-size: 13px;
+  .none {
+    padding: 9px 12px;
+    font-size: 15px;
+    color: var(--soft);
   }
 </style>

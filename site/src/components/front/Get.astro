@@ -1,0 +1,97 @@
+---
+import Code from "../Code.astro";
+import Tabs from "../Tabs.astro";
+import { formatDate, REPO_URL } from "../../lib/releases";
+import { latest, out, ways, words } from "../../site";
+---
+
+<section class="part" id="get">
+  <h2 data-reveal>Get terminal-svg.</h2>
+  <p class="lead" data-reveal style="--r:1">
+    {
+      out
+        ? "One install gives you the app, the command and the MCP server."
+        : "The command line is ready to install. The Mac app and MCP server follow in version 1.0."
+    }
+  </p>
+  <div class="ways" data-reveal style="--r:2">
+    <Tabs
+      name="way"
+      label="Ways to install"
+      items={ways.map((w) => ({ id: w.id, label: w.name }))}
+    />
+    {
+      ways.map((w, i) => (
+        <div
+          role="tabpanel"
+          id={`way-${w.id}`}
+          aria-labelledby={`way-${w.id}-tab`}
+          hidden={i > 0}
+        >
+          <Code title={w.note} lines={w.lines} prompt={w.prompt} />
+        </div>
+      ))
+    }
+    <p class="small">
+      {
+        latest && (
+          <>
+            Version {latest.tag.replace(/^v/, "")}, released{" "}
+            {formatDate(latest.publishedAt)}.{" "}
+          </>
+        )
+      }{out && <>{words.needs} </>}
+      <a href="/docs/install/">More about installing</a>
+    </p>
+  </div>
+  <div class="fine" data-reveal>
+    <p>
+      <b>It stays with you.</b> There’s no account. Recordings are ordinary files
+      in a folder on your computer.
+    </p>
+    <p>
+      <b>It’s open source.</b> Read <a href={REPO_URL}>the code</a>, look at <a
+        href="/releases/">every release</a
+      >, or start with <a href="/docs/">the docs</a>.
+    </p>
+  </div>
+</section>
+<script>
+  // Start with what suits this computer.
+  const who = navigator.userAgent;
+  const way = /windows/i.test(who)
+    ? "windows"
+    : /linux/i.test(who)
+      ? "brew"
+      : "";
+  addEventListener("load", () =>
+    document.getElementById(`way-${way}-tab`)?.click(),
+  );
+</script>
+<style>
+  .ways {
+    max-width: 760px;
+    margin: clamp(28px, 5vh, 52px) auto 0;
+  }
+  [role="tabpanel"] {
+    margin: 26px 0 20px;
+  }
+  .fine {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px clamp(28px, 5vw, 70px);
+    max-width: 860px;
+    margin: clamp(56px, 9vh, 96px) auto 0;
+    font-size: 17px;
+    text-align: left;
+    color: var(--soft);
+  }
+  .fine b {
+    color: var(--ink);
+  }
+  @media (max-width: 700px) {
+    .fine {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -1,72 +1,365 @@
 ---
 import "../styles/global.css";
-import Nav from "../components/Nav.astro";
-import Footer from "../components/Footer.astro";
-import logoMarkUrl from "../../../docs/assets/logo-mark.svg?url";
+import mark from "../../../docs/assets/logo-mark.svg?url&no-inline";
+import { REPO_URL } from "../lib/releases";
+import { words } from "../site";
 
 interface Props {
   title: string;
   description: string;
+  type?: string;
+  noindex?: boolean;
 }
-
-const { title, description } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+const { title, description, type = "website", noindex } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site).href;
+const image = new URL("/og.png", Astro.site).href;
+const at = Astro.url.pathname;
+const links = [
+  { href: "/#terminal", label: "Terminal" },
+  { href: "/#ai", label: "AI" },
+  { href: "/gallery/", label: "Gallery" },
+  { href: "/docs/", label: "Docs" },
+  { href: "/releases/", label: "Releases" },
+];
+const here = (href: string) =>
+  !href.includes("#") && at.startsWith(href) ? "true" : undefined;
 ---
 
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/svg+xml" href={logoMarkUrl} />
-    <meta property="og:type" content="website" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#fffdf8"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#24211d"
+    />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <link rel="canonical" href={url} />
+      )
+    }
+    <link rel="icon" type="image/svg+xml" href={mark} />
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content="terminal-svg" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
-    <meta property="og:site_name" content="terminal-svg" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="theme-color" content="#f6f7f3" />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Record your terminal. A terminal session, drawn by terminal-svg."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      // Before anything is drawn: the colours and the stillness asked for.
+      (() => {
+        const root = document.documentElement;
+        let motion = null,
+          theme = null;
+        try {
+          motion = localStorage.getItem("motion");
+          theme = localStorage.getItem("theme");
+        } catch {}
+        root.dataset.motion =
+          motion ??
+          (matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "off"
+            : "on");
+        if (theme) root.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <Nav />
-    <main id="main-content">
-      <slot />
-    </main>
-    <Footer />
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div>
+        <a class="home" href="/"
+          ><img src={mark} width="26" height="26" alt="" />terminal-svg</a
+        >
+        <nav aria-label="Site">
+          {
+            links.map((l) => (
+              <a href={l.href} aria-current={here(l.href)}>
+                {l.label}
+              </a>
+            ))
+          }
+        </nav>
+        <button type="button" class="theme" data-theme-switch>
+          <svg
+            viewBox="0 0 24 24"
+            width="19"
+            height="19"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            ><path
+              class="moon"
+              d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"
+            ></path><path
+              class="sun"
+              d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"
+            ></path></svg
+          >
+        </button>
+        <a class="button get" href="/#get">{words.navButton}</a>
+        <button
+          type="button"
+          class="more"
+          popovertarget="menu"
+          aria-label="Menu"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"><path d="M4 8.5h16M4 15.5h16"></path></svg
+          >
+        </button>
+        <nav id="menu" popover aria-label="Menu">
+          {
+            [...links, { href: REPO_URL, label: "GitHub" }].map((l) => (
+              <a href={l.href} aria-current={here(l.href)}>
+                {l.label}
+              </a>
+            ))
+          }
+        </nav>
+      </div>
+    </header>
+    <slot />
+    <footer>
+      <div>
+        <p>
+          MIT licensed, and written in Rust by <a href="https://www.russ.cloud/"
+            >Russ McKendrick</a
+          >.
+        </p>
+        <p class="links">
+          <a href="/docs/">Docs</a>
+          <a href="/gallery/">Gallery</a>
+          <a href="/releases/">Releases</a>
+          <a href={REPO_URL}>Source</a>
+          <a href={`${REPO_URL}/issues`}>Report a problem</a>
+          <button type="button" data-motion-switch hidden></button>
+        </p>
+      </div>
+    </footer>
     <script>
-      document.addEventListener("click", async (event) => {
-        const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
-          "[data-copy]",
-        );
-        if (!button) return;
-        const text = button.dataset.copy ?? "";
-        let copied = false;
+      const root = document.documentElement;
+      const keep = (name: string, value: string) => {
         try {
-          await navigator.clipboard.writeText(text);
-          copied = true;
+          localStorage.setItem(name, value);
+        } catch {}
+      };
+      const motion = document.querySelector<HTMLButtonElement>(
+        "[data-motion-switch]",
+      )!;
+      const theme = document.querySelector<HTMLButtonElement>(
+        "[data-theme-switch]",
+      )!;
+      const system = matchMedia("(prefers-color-scheme: dark)");
+      const dark = () =>
+        (root.dataset.theme ?? (system.matches ? "dark" : "light")) === "dark";
+      const label = () => {
+        motion.hidden = false;
+        motion.textContent =
+          root.dataset.motion === "off" ? "Start motion" : "Stop motion";
+        theme.title = dark() ? "Use light colours" : "Use dark colours";
+        theme.ariaLabel = theme.title;
+        theme.classList.toggle("is-dark", dark());
+      };
+      motion.addEventListener("click", () => {
+        root.dataset.motion = root.dataset.motion === "off" ? "on" : "off";
+        keep("motion", root.dataset.motion);
+        label();
+        dispatchEvent(new Event("motionchange"));
+      });
+      theme.addEventListener("click", () => {
+        root.dataset.theme = dark() ? "light" : "dark";
+        keep("theme", root.dataset.theme);
+        label();
+      });
+      system.addEventListener("change", label);
+      label();
+
+      const menu = document.getElementById("menu")!;
+      menu.addEventListener("click", (e) => {
+        if ((e.target as Element).closest("a")) menu.hidePopover();
+      });
+
+      document.addEventListener("click", async (e) => {
+        const copy = (e.target as Element).closest<HTMLElement>("[data-copy]");
+        if (!copy) return;
+        const before = (copy.dataset.before ??= copy.textContent!);
+        try {
+          await navigator.clipboard.writeText(copy.dataset.copy!.trim());
+          copy.textContent = "Copied";
         } catch {
-          const textarea = document.createElement("textarea");
-          textarea.value = text;
-          textarea.style.position = "fixed";
-          textarea.style.opacity = "0";
-          document.body.appendChild(textarea);
-          textarea.select();
-          copied = document.execCommand("copy");
-          textarea.remove();
+          copy.textContent = "Couldn’t copy";
         }
-        if (!copied) return;
-        const previous = button.textContent ?? "Copy";
-        button.textContent = "Copied";
-        button.classList.add("copied");
-        window.setTimeout(() => {
-          button.textContent = previous;
-          button.classList.remove("copied");
-        }, 1400);
+        setTimeout(() => (copy.textContent = before), 1600);
       });
     </script>
   </body>
 </html>
+
+<style>
+  .top {
+    position: sticky;
+    z-index: 20;
+    top: 0;
+    height: var(--bar);
+    background: light-dark(rgb(255 253 248 / 0.86), rgb(36 33 29 / 0.84));
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  }
+  .top > div {
+    display: flex;
+    align-items: center;
+    gap: clamp(14px, 2vw, 26px);
+    max-width: 1180px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 clamp(16px, 3vw, 28px);
+    font-size: 15.5px;
+  }
+  .home {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-right: auto;
+    font-weight: 650;
+    font-size: 17px;
+    letter-spacing: -0.025em;
+    text-decoration: none;
+  }
+  nav:not([popover]) {
+    display: flex;
+    gap: clamp(14px, 2.2vw, 28px);
+  }
+  nav a {
+    padding: 8px 0;
+    color: var(--soft);
+    text-decoration: none;
+  }
+  nav a:hover,
+  nav [aria-current] {
+    color: var(--ink);
+  }
+  nav [aria-current] {
+    box-shadow: 0 2px var(--red);
+  }
+  .theme,
+  .more {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    color: var(--soft);
+  }
+  .theme {
+    margin: 0 -8px;
+  }
+  .theme:hover,
+  .more:hover {
+    color: var(--ink);
+  }
+  .sun,
+  .is-dark .moon {
+    display: none;
+  }
+  .is-dark .sun {
+    display: block;
+  }
+  .get {
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 9px;
+    font-size: 15px;
+  }
+  .more {
+    display: none;
+    margin-right: -8px;
+  }
+  [popover] {
+    inset: calc(var(--bar) - 2px) 12px auto auto;
+    min-width: 210px;
+    margin: 0;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 24px 50px -18px var(--shade);
+  }
+  [popover] a {
+    display: block;
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-size: 17px;
+    color: var(--ink);
+  }
+  [popover] a:hover {
+    background: var(--field);
+  }
+  [popover] [aria-current] {
+    box-shadow: inset 3px 0 var(--red);
+  }
+  footer {
+    margin-top: var(--gap);
+    border-top: 1px solid var(--line);
+    background: var(--side);
+  }
+  footer div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 32px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 26px clamp(16px, 3vw, 28px) 34px;
+    font-size: 14.5px;
+    color: var(--soft);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+  }
+  .links > * {
+    text-decoration: none;
+  }
+  .links > *:hover {
+    color: var(--ink);
+  }
+  @media (max-width: 800px) {
+    nav:not([popover]) {
+      display: none;
+    }
+    .more {
+      display: grid;
+    }
+  }
+</style>

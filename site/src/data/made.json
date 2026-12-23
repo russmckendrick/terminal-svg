@@ -1,0 +1,53 @@
+{
+  "log": [
+    [
+      "record_start",
+      {
+        "name": "log",
+        "cols": 72,
+        "rows": 17
+      }
+    ],
+    [
+      "record_input",
+      {
+        "text": "git log --oneline --graph --color",
+        "keys": ["Enter"]
+      }
+    ],
+    [
+      "record_input",
+      {
+        "text": "git log --oneline --graph --color | terminal-svg -o log.svg",
+        "keys": ["Enter"]
+      }
+    ],
+    [
+      "record_input",
+      {
+        "text": "du -h log.svg",
+        "keys": ["Enter"]
+      }
+    ],
+    ["record_stop", {}],
+    ["render", {}]
+  ],
+  "secret": [
+    [
+      "record_start",
+      {
+        "name": "secret",
+        "cols": 72,
+        "rows": 7
+      }
+    ],
+    [
+      "record_input",
+      {
+        "text": "cat .env",
+        "keys": ["Enter"]
+      }
+    ],
+    ["record_stop", {}]
+  ]
+}

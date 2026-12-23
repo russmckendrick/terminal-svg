@@ -1,0 +1,85 @@
+---
+// Each picture is what its command wrote. scripts/record.py and render.sh
+// run them.
+import Code from "../Code.astro";
+import Output from "../Output.astro";
+import Tabs from "../Tabs.astro";
+const uses = [
+  {
+    id: "run",
+    label: "Run something",
+    says: "It runs in a real terminal, so programs keep their colours.",
+    line: "terminal-svg -o log.svg -- git log --oneline --graph --color",
+    name: "run",
+    alt: "A git log graph in a dark terminal window titled with the command.",
+  },
+  {
+    id: "pipe",
+    label: "Pipe into it",
+    says: "Anything that prints colour will do.",
+    line: "git diff --color v0.1.0~1 | terminal-svg -o diff.svg",
+    name: "pipe",
+    alt: "A coloured git diff in a dark terminal window.",
+  },
+  {
+    id: "rec",
+    label: "Record a session",
+    says: "Work in your own shell, and leave it to finish. On macOS and Linux.",
+    line: "terminal-svg rec -o log.svg",
+    name: "log",
+    still: "log-still",
+    alt: "A recorded shell session, playing.",
+  },
+  {
+    id: "again",
+    label: "Change one you made",
+    says: "The recording is inside the picture, so you can draw it again.",
+    line: "terminal-svg demo.svg -t powershell --chrome windows -o windows.svg",
+    name: "restyle",
+    still: "theme-powershell",
+    alt: "The deploy recording again, now in a Windows PowerShell window.",
+  },
+];
+---
+
+<section class="part" id="terminal">
+  <h2 data-reveal>Or type it.</h2>
+  <p class="lead" data-reveal style="--r:1">
+    It’s a command too, on macOS, Linux and Windows. Put it in a script, or in
+    the job that builds your docs.
+  </p>
+  <div class="uses" data-reveal style="--r:2">
+    <Tabs name="use" label="Ways to use the command" items={uses} />
+    {
+      uses.map((u, i) => (
+        <div
+          role="tabpanel"
+          id={`use-${u.id}`}
+          aria-labelledby={`use-${u.id}-tab`}
+          hidden={i > 0}
+        >
+          <Code title={u.says} lines={[u.line]} />
+          <Output name={u.name} still={u.still} alt={u.alt} />
+        </div>
+      ))
+    }
+  </div>
+  <p class="after" data-reveal>
+    <a class="go" href="/docs/usage/">Every command and option</a>
+  </p>
+</section>
+<style>
+  .uses {
+    max-width: 900px;
+    margin: clamp(28px, 5vh, 52px) auto 0;
+  }
+  [role="tabpanel"] {
+    margin-top: 26px;
+  }
+  [role="tabpanel"] :global(.out) {
+    margin-top: 20px;
+  }
+  .after {
+    margin-top: 32px;
+  }
+</style>

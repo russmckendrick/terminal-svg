@@ -1,0 +1,339 @@
+---
+// The README's demo, playing as the file it is, with a timeline to pull it
+// about by. The marks are the recording's own events.
+import cast from "../../../../docs/assets/demo.cast?raw";
+import svg from "../../assets/out/demo.svg?raw";
+import url from "../../assets/out/demo.svg?url&no-inline";
+import Output from "../Output.astro";
+
+const size = `${Math.round(new TextEncoder().encode(svg).length / 1000)} KB`;
+const length = Number(svg.match(/animation-duration:([\d.]+)s/)![1]);
+const events = cast
+  .trim()
+  .split("\n")
+  .slice(1)
+  .map((l) => JSON.parse(l) as [number, string, string]);
+const at = (t: number) => `${((t / length) * 100).toFixed(2)}%`;
+// One printable character at a time is somebody typing
+const keys = events.filter(([, , text]) => /^[ -~]$/.test(text));
+const typed = {
+  from: keys[0][0],
+  to: keys[keys.length - 1][0],
+  text: keys.map((k) => k[2]).join(""),
+};
+const marks = events
+  .filter(([t]) => t > typed.to)
+  .map(([t, , text]) => ({ t, h: Math.min(100, 26 + text.length * 0.9) }));
+const [width, height] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!.slice(1);
+---
+
+<section class="part stage" id="file">
+  <h2 data-reveal>It’s only a picture.</h2>
+  <p class="lead" data-reveal style="--r:1">
+    One SVG file, {size}. There’s no video or player in it. It moves by itself,
+    stays sharp at any size, and works in an ordinary image tag.
+  </p>
+  <div
+    class="scrub"
+    data-scrub
+    data-url={url}
+    data-length={length}
+    data-reveal
+    style="--r:2"
+  >
+    <div class="screen" style={`aspect-ratio:${width}/${height}`}>
+      <Output
+        name="demo"
+        still="demo-still"
+        alt="A deploy script running in a terminal: a spinner, a progress bar, then a box saying it is done."
+      />
+    </div>
+    <div class="line" data-line hidden>
+      <button type="button" data-play aria-label="Pause"
+        ><svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="currentColor"
+          aria-hidden="true"
+          ><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"
+          ></path><path class="play" d="M8 4.5v15l12-7.5z"></path></svg
+        ></button
+      >
+      <div class="track">
+        <span
+          class="chip"
+          style={`left:${at(typed.from)};width:${at(typed.to - typed.from)}`}
+          >{typed.text}</span
+        >
+        {
+          marks.map((m) => (
+            <i style={`left:${at(m.t)};height:${m.h.toFixed(0)}%`} />
+          ))
+        }
+        <span class="head"></span>
+        <input
+          type="range"
+          min="0"
+          max={length - 0.01}
+          step="0.01"
+          value="0"
+          aria-label="Moment in the recording"
+        />
+      </div>
+      <output><b data-now>0.0</b> of {length.toFixed(1)} s</output>
+    </div>
+    <p class="small" data-line hidden>
+      Drag the red line. The timeline is part of this page. The file plays
+      without it.
+    </p>
+  </div>
+</section>
+
+<script>
+  import { moving } from "../../scripts/page";
+  const root = document.querySelector<HTMLElement>("[data-scrub]")!;
+  const find = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+  const length = Number(root.dataset.length);
+  const range = find<HTMLInputElement>("input");
+  const now = find<HTMLElement>("[data-now]");
+  const button = find<HTMLButtonElement>("[data-play]");
+  let parts: Animation[] = [];
+  let playing = false;
+  let visible = false;
+  let frame = 0;
+
+  const show = (t: number) => {
+    range.value = String(t);
+    range.setAttribute("aria-valuetext", `${t.toFixed(1)} seconds`);
+    now.textContent = t.toFixed(1);
+    root.style.setProperty("--at", String(t / length));
+  };
+  const seek = (t: number) => {
+    for (const p of parts) p.currentTime = t * 1000;
+    show(t);
+  };
+  const tick = () => {
+    show((Number(parts[0]?.currentTime ?? 0) / 1000) % length);
+    frame = requestAnimationFrame(tick);
+  };
+  const play = (on: boolean) => {
+    playing = on;
+    button.ariaLabel = on ? "Pause" : "Play";
+    root.classList.toggle("paused", !on);
+    cancelAnimationFrame(frame);
+    for (const p of parts) on ? p.play() : p.pause();
+    if (on && visible) tick();
+  };
+
+  // The same file again, as a document this page may look inside.
+  const open = () => {
+    const file = document.createElement("object");
+    file.type = "image/svg+xml";
+    file.tabIndex = -1;
+    file.ariaHidden = "true";
+    file.addEventListener("load", () => {
+      parts = file.contentDocument?.getAnimations() ?? [];
+      if (!parts.length) return file.remove();
+      root.classList.add("ready");
+      root
+        .querySelectorAll<HTMLElement>("[data-line]")
+        .forEach((l) => (l.hidden = false));
+      seek(moving() ? 0 : 7.4);
+      play(moving());
+    });
+    file.data = root.dataset.url!;
+    find(".screen").append(file);
+  };
+  new IntersectionObserver(
+    ([e], all) => {
+      if (!e.isIntersecting) return;
+      all.disconnect();
+      open();
+    },
+    { rootMargin: "500px" },
+  ).observe(root);
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    cancelAnimationFrame(frame);
+    if (visible && playing) tick();
+  }).observe(root);
+
+  button.addEventListener("click", () => play(!playing));
+  // A hundredth of a second is right for dragging, and far too little for a key
+  range.addEventListener("keydown", (e) => {
+    const by = {
+      ArrowRight: 0.2,
+      ArrowUp: 0.2,
+      ArrowLeft: -0.2,
+      ArrowDown: -0.2,
+    }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    if (playing) play(false);
+    seek(Math.max(0, Math.min(length - 0.01, Number(range.value) + by)));
+  });
+  range.addEventListener("input", () => {
+    const t = Number(range.value);
+    if (playing) play(false);
+    seek(t);
+  });
+  addEventListener("motionchange", () => parts.length && play(moving()));
+</script>
+
+<style>
+  .scrub {
+    max-width: 940px;
+    margin: clamp(40px, 7vh, 72px) auto 0;
+  }
+  .screen {
+    position: relative;
+    overflow: hidden;
+    border-radius: clamp(6px, 1.7vw, 17px);
+    background: var(--terminal);
+    box-shadow:
+      0 0 0 1px light-dark(transparent, #3a362f),
+      0 40px 80px -36px var(--shade);
+  }
+  .screen :global(object) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    color-scheme: light;
+  }
+  .ready .screen :global(object) {
+    opacity: 1;
+  }
+  .ready .screen :global(img) {
+    visibility: hidden;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    margin-top: 26px;
+  }
+  .line button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .play,
+  .paused .pause {
+    display: none;
+  }
+  .paused .play {
+    display: block;
+  }
+  .track {
+    position: relative;
+    height: 60px;
+    border-radius: 9px;
+    background: var(--paper);
+  }
+  .track i {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    background: var(--ink);
+    opacity: 0.26;
+  }
+  .chip {
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 8px;
+    border-radius: 5px;
+    background: var(--amber);
+    color: #1a1917;
+    font: 550 13px/42px var(--mono);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .head {
+    position: absolute;
+    z-index: 1;
+    top: -9px;
+    bottom: -5px;
+    left: calc(var(--at, 0) * 100%);
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 3px;
+    background: var(--red);
+  }
+  .head::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: -7px;
+    width: 17px;
+    height: 17px;
+    border-radius: 5px 5px 50% 50%;
+    background: var(--red);
+  }
+  /* Wider than the track by half a thumb each side, so the two agree */
+  .track input {
+    position: absolute;
+    z-index: 2;
+    inset: -12px -12px -6px;
+    width: calc(100% + 24px);
+    height: calc(100% + 18px);
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .track input::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 24px;
+    height: 78px;
+  }
+  .track input::-moz-range-thumb {
+    width: 24px;
+    height: 78px;
+    border: 0;
+  }
+  .track:has(:focus-visible) {
+    outline: 3px solid var(--red);
+    outline-offset: 4px;
+  }
+  output {
+    min-width: 6.6em;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    color: var(--soft);
+  }
+  output b {
+    color: var(--ink);
+  }
+  .small {
+    margin-top: 20px;
+  }
+  @media (max-width: 640px) {
+    .line {
+      grid-template-columns: 44px minmax(0, 1fr);
+    }
+    .track {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+    .chip {
+      padding: 0 5px;
+      font-size: 10px;
+    }
+  }
+</style>

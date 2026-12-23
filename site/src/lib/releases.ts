@@ -2,7 +2,7 @@
 // rebuilt by a weekly cron and on release publish, and an API hiccup must not
 // fail the build. Consumers render a fallback path when the list is empty.
 
-import { marked } from "marked";
+import { render } from "./markdown";
 
 export const REPO = "russmckendrick/terminal-svg";
 export const REPO_URL = `https://github.com/${REPO}`;
@@ -63,7 +63,10 @@ async function fetchReleases(): Promise<Release[]> {
         name: r.name || r.tag_name,
         publishedAt: r.published_at,
         htmlUrl: r.html_url,
-        bodyHtml: await marked.parse(r.body ?? ""),
+        // Under the release's own heading, so each of its headings goes down one
+        bodyHtml: (await render(r.body ?? ""))
+          .replace(/<(\/?)h3>/g, "<$1h4>")
+          .replace(/<(\/?)h2>/g, "<$1h3>"),
         assets: (r.assets ?? []).map((a: any) => ({
           name: a.name,
           url: a.browser_download_url,

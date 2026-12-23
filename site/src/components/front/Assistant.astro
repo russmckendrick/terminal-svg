@@ -1,0 +1,171 @@
+---
+import made from "../../data/made.json";
+import Code from "../Code.astro";
+import Output from "../Output.astro";
+import Shot from "../Shot.astro";
+import Soon from "../Soon.astro";
+import { out } from "../../site";
+const says = (
+  call: string,
+  args: { text?: string; cols?: number; rows?: number },
+) =>
+  call === "record_start"
+    ? `a terminal, ${args.cols} by ${args.rows}`
+    : call === "record_input"
+      ? args.text
+      : call === "render"
+        ? "draws the picture"
+        : "saves the recording";
+---
+
+<section class="part stage" id="ai">
+  <Soon />
+  <h2 data-reveal>Ask Claude to record it.</h2>
+  <p class="lead" data-reveal style="--r:1">
+    terminal-svg is an MCP server too. Claude, or any assistant that can start
+    one, opens a terminal, types the commands and brings back the picture.
+  </p>
+  <div class="made" data-reveal style="--r:2">
+    <div class="ask">
+      <p class="you">
+        Record my git log, then turn it into a picture and show how big it is.
+      </p>
+      <ol>
+        {
+          made.log.map(([call, args]) => (
+            <li>
+              <>
+                <b>{call}</b>
+                <span>{says(call as string, args as {})}</span>
+              </>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+    <div class="screen">
+      <Output
+        name="log"
+        still="log-still"
+        alt="The recording those steps made: git log, the same log piped into terminal-svg, and the size of the file."
+      />
+    </div>
+  </div>
+  <p class="small" data-reveal>
+    This picture was recorded through the MCP server, with these calls.
+  </p>
+  <div class="follow">
+    <h3 data-reveal>Watch it work. Stop it if you like.</h3>
+    <p class="lead" data-reveal>
+      The Mac app shows an assistant’s recording as it happens, with every step
+      it takes. Commands run for real, on your computer, so keep your assistant
+      asking before it runs one.
+    </p>
+    <div class="show" data-reveal><Shot name="assistant" /></div>
+  </div>
+  <div class="set" data-reveal>
+    {
+      out ? (
+        <>
+          <Code
+            title="Set it up in Claude Code"
+            lines={[
+              "claude mcp add --scope user terminal-svg -- terminal-svg mcp",
+            ]}
+          />
+          <p class="small">
+            Using Claude Desktop or something else?{" "}
+            <a href="/docs/mcp/">See the setup for each</a>.
+          </p>
+        </>
+      ) : (
+        <p>
+          <a class="go" href="/docs/mcp/">
+            Read how it will work
+          </a>
+        </p>
+      )
+    }
+  </div>
+</section>
+<style>
+  .made {
+    display: grid;
+    grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+    gap: clamp(24px, 4vw, 56px);
+    align-items: center;
+    max-width: 1180px;
+    margin: clamp(40px, 7vh, 72px) auto 26px;
+    text-align: left;
+  }
+  .you {
+    padding: 16px 20px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--paper);
+    font-size: 19px;
+    line-height: 1.4;
+  }
+  ol {
+    margin-top: 24px;
+    font: 14px/1.5 var(--mono);
+    letter-spacing: 0;
+  }
+  li {
+    position: relative;
+    padding: 0 0 14px 24px;
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 6px;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background: var(--ink);
+  }
+  li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 15px;
+    bottom: -6px;
+    width: 1px;
+    background: light-dark(#b9b2a3, #3a362f);
+  }
+  li b {
+    display: block;
+    font-weight: 600;
+  }
+  li span {
+    color: var(--soft);
+    overflow-wrap: anywhere;
+  }
+  .screen {
+    overflow: hidden;
+    border-radius: clamp(6px, 1vw, 12px);
+    background: var(--terminal);
+    box-shadow:
+      0 0 0 1px light-dark(transparent, #3a362f),
+      0 40px 80px -36px var(--shade);
+  }
+  .follow {
+    margin-top: clamp(72px, 12vh, 140px);
+  }
+  .follow h3 {
+    font-size: clamp(28px, 3.6vw, 46px);
+    letter-spacing: -0.042em;
+  }
+  .set {
+    max-width: 720px;
+    margin: clamp(40px, 7vh, 64px) auto 0;
+  }
+  .set .small {
+    margin-top: 18px;
+  }
+  @media (max-width: 860px) {
+    .made {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
