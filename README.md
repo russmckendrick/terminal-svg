@@ -38,7 +38,7 @@ every machine that doesn't have the font). terminal-svg does neither:
 
 ## The Mac app
 
-![The Terminal SVG app with a recording open: the preview, its timeline, and the style controls](docs/assets/app/editor.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/editor-dark.png"><img src="docs/assets/app/editor.png" alt="The Terminal SVG app with a recording open: the preview, its timeline, and the style controls"></picture>
 
 Record a shell or a full-screen program, cut out the fumbles on a timeline,
 pick a theme and a window, mask anything that looks like a password, and
@@ -48,6 +48,13 @@ get. It needs macOS 15 or later on Apple silicon:
 ```sh
 brew install --cask russmckendrick/tap/terminal-svg
 ```
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/recording-dark.png"><img src="docs/assets/app/recording.png" alt="Recording vim in the app"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/library-dark.png"><img src="docs/assets/app/library.png" alt="The library, with recordings made by you and by an AI assistant"></picture> |
+| Record a shell or a full-screen program | Everything you've recorded, in one place |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/export-dark.png"><img src="docs/assets/app/export.png" alt="The export sheet with a light and dark SVG chosen"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/app/assistant-dark.png"><img src="docs/assets/app/assistant.png" alt="Watching an AI assistant record a terminal, live"></picture> |
+| Export an SVG that follows the reader's light or dark mode | Watch an AI assistant record, and stop it |
 
 That installs the app and the `terminal-svg` command. The
 [app guide](docs/app.md) covers the rest; everything below works from the

@@ -35,23 +35,6 @@ spinner, a carriage-return progress bar, colours, box drawing, and emoji
 fallback — edit the script and rerun rather than re-recording. Plain
 Python, no dependencies.
 
-## make-logo-cast.py
-
-```sh
-python3 scripts/make-logo-cast.py
-cargo run --release -- docs/assets/logo.cast -o docs/assets/logo.svg \
-    --no-background --font-size 28 --idle-time-limit 3 \
-    --theme-light github-light --theme-dark github-dark
-```
-
-Generates `docs/assets/logo.cast`, the recording behind the animated
-wordmark in the README — the logo is terminal-svg's own output. A green
-prompt chevron types "terminal-svg", then the block cursor blinks twice
-(real DECTCEM hide/show events) before the loop restarts. The dual-theme
-render follows GitHub's light/dark colour scheme. The static app-icon
-mark next to it lives at `docs/assets/logo-mark.svg` and is the same file
-as the site's `site/public/favicon.svg` — edit one, copy to the other.
-
 ## app-screenshots.py
 
 ```sh
@@ -75,7 +58,8 @@ shadow. Check the pictures for anything personal before committing them.
 Mac only unless it's given an identity, and `dmg.sh` packs it into a disk
 image. `notices.py` writes the licence notices of every crate in the app, and
 stops if one has a licence nobody has approved. `make-icon.sh` draws
-`packaging/AppIcon.icns` from the logo; rerun it when the logo changes.
+`packaging/AppIcon.icns` from the logo; rerun it when the logo changes. The logo
+itself is drawn by [`site/scripts/logo.mjs`](../site/README.md).
 `ci-keychain.sh` and `notarise.sh` are used only by the release workflow.
 
 ## make-fixtures.sh
