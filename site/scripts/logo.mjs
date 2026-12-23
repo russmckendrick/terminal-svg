@@ -6,7 +6,7 @@
 // darker. Needs macOS, for sips.
 import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { create } from "fontkitten";
 
